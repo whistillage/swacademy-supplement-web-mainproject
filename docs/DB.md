@@ -11,7 +11,7 @@
 | 텍스트 벡터 | `~/Downloads/export_supplement_v2_text`, `_text_user` | 학습 파트가 내보냄 | 상품·사용자 프로필 글의 투영 벡터 |
 | 후처리 표 | `~/Downloads/submission_supplement_v2/reference` | KG 파트 | 성분 사전, 건강 목표, 알레르기, DSLD 라벨, 식약처 주의사항 |
 
-**눈으로 확인하기:** 서버와 웹앱을 켜고 http://localhost:3000/admin/data (마이페이지·로그인 화면 아래 '(개발용) 데이터·DB 보기').
+**눈으로 확인하기:** 서버와 웹앱을 켜고 http://localhost:8201/admin/data (로컬로 켰으면 3000) (마이페이지·로그인 화면 아래 '(개발용) 데이터·DB 보기').
 지금 쓰는 폴더와 modelVersion, DB 두 개의 표와 행 수가 나오고, 표를 누르면 행을 50개씩 보고 찾을 수 있습니다.
 API 로는 `GET /admin/overview`, `GET /admin/db/{service|amazon}/{표}?q=&offset=`.
 개발용(`DEV_LOGIN=1`)에서만 열리고 비밀번호·토큰 해시는 가립니다. 회원 정보가 보이므로 운영에서는 `DEV_LOGIN=0`.

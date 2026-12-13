@@ -1,16 +1,16 @@
-# oni: docker compose up --build  →  http://localhost:3000
+# oni: docker compose up --build  →  http://localhost:8201  (API http://localhost:8202)
 name: oni
 
 services:
   api:
     build: ./api
     ports:
-      - "8000:8000"
+      - "8202:8000"                                     # 바깥 포트: 시연에서 다른 사이트와 안 겹치게 82xx
     environment:
       DATABASE_URL: sqlite:////app/var/service.db      # 회원 DB (볼륨 oni-db 에 남음)
-      WEB_URL: http://localhost:3000                   # 결제·로그인 후 돌아올 웹 주소 (브라우저로 여는 주소와 같아야 함)
-      PUBLIC_API_URL: http://localhost:8000
-      CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+      WEB_URL: http://localhost:8201                   # 결제·로그인 후 돌아올 웹 주소 (브라우저로 여는 주소와 같아야 함)
+      PUBLIC_API_URL: http://localhost:8202
+      CORS_ORIGINS: http://localhost:8201,http://127.0.0.1:8201
       DEV_LOGIN: "1"                                   # 소셜 로그인 키가 없으면 개발용 로그인
       # 리뷰 본문 원본 구글 드라이브 주소. 처음 켤 때 한 번 api/data/raw/ 로 받는다 (README '리뷰 본문 받기').
       # 받지 않으려면: REVIEWS_URL= docker compose up
@@ -42,9 +42,9 @@ services:
     build:
       context: ./web
       args:
-        NEXT_PUBLIC_API_URL: http://localhost:8000
+        NEXT_PUBLIC_API_URL: http://localhost:8202
     ports:
-      - "3000:3000"
+      - "8201:3000"
     environment:
       API_URL_INTERNAL: http://api:8000                # 웹 서버가 컨테이너 안에서 부르는 추천 서버 (결제 결과 전달)
     depends_on:

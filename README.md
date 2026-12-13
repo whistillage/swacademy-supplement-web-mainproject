@@ -33,7 +33,7 @@ cd oni
 docker compose up --build
 ```
 
-처음 빌드는 몇 분 걸립니다. 다 켜지면 **http://localhost:3000** 을 엽니다 (API 문서: http://localhost:8000/docs).
+처음 빌드는 몇 분 걸립니다. 다 켜지면 **http://localhost:8201** 을 엽니다 (API 문서: http://localhost:8202/docs). docker 로 켜면 웹 8201, API 8202 이고 로컬로 켜면(아래) 3000, 8000 입니다.
 반드시 `localhost` 로 여세요 (`127.0.0.1` 로 열면 결제 후 돌아오는 주소가 달라집니다).
 
 - **테스트 계정 3개**가 서버를 처음 켤 때 자동으로 만들어집니다. 학습 데이터의 실제 사용자 3명이라 구매 기록(주문)·리뷰·
@@ -142,7 +142,7 @@ supplement_submission_v1/.../raw/interactions.jsonl ──▶ api/data/amazon (�
 - 번들의 벡터·ID 파일이 manifest 의 sha256 과 같은지
 - 텍스트 벡터 폴더의 `modelVersion` 이 번들과 같은지 (다른 학습의 벡터는 섞으면 안 됨), 상품 순서가 같은지
 
-지금 무엇을 쓰고 있는지는 http://localhost:8000/health 에 나옵니다.
+지금 무엇을 쓰고 있는지는 http://localhost:8202/health (로컬: 8000) 에 나옵니다.
 
 ## SPiKE 연결 (추천 목록 = MCP, 도우미의 추천 = A2A)
 
@@ -212,7 +212,7 @@ SPiKE 쪽(하네스와 supplement 명세 v2)을 고쳐 사이트 규칙을 그�
 
 `reviews.sqlite`(번들 상품의 아마존 리뷰 전부의 색인과 상품별 리뷰 수·평점, 100MB 안팎. 본문은 원본 파일에서 읽으므로
 원본을 지우지 마세요)와 `demo_users.json`(학습 데이터 사용자 중
-무작위 3명)이 생기고, 그 3명이 회원으로 만들어집니다. 무엇이 들어 있는지는 http://localhost:3000/admin/data
+무작위 3명)이 생기고, 그 3명이 회원으로 만들어집니다. 무엇이 들어 있는지는 http://localhost:8201/admin/data (로컬: 3000)
 (개발용, [docs/DB.md](docs/DB.md)).
 
 | 화면 | 데이터셋에서 |
