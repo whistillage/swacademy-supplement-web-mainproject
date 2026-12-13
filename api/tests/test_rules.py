@@ -1,4 +1,7 @@
-"""The request form's '기대 결과 예시' and the rules it lists, checked on the demo bundle."""
+"""The request form's '기대 결과 예시' and the rules it lists, checked on the demo bundle.
+
+The tests run without SPiKE (SPIKE_KEY is empty): lists with a basis come from the site's popularity + rules, the
+fallback when SPiKE cannot be reached (source "fallback"). The SPiKE path is in test_spike.py."""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -16,7 +19,7 @@ def mains(recs):
 
 def test_d3_buyer_gets_k2_or_magnesium_not_vitamin_d():          # 기대 결과 1
     recs, source = rec.recommend(Profile(user_id="demo_d3"))
-    assert source == "model"
+    assert source == "fallback"
     assert {"vitamin_k", "magnesium"} & set(mains(recs))
     assert "vitamin_d" not in mains(recs)                           # rule 4
     assert "D0002" not in [r.item.id for r in recs]                 # rule 3: the 240 softgel version
@@ -50,13 +53,14 @@ def test_goal_keeps_only_goal_ingredients():                       # 기타 1-3
 
 def test_new_member_taking_list_acts_as_bought():                  # 기타 1-2, 1-7
     recs, source = rec.recommend(Profile(taking=["D0008"]))        # Calcium Magnesium Zinc + D3
-    assert source == "similar"
+    assert source == "fallback"
     assert "calcium" not in mains(recs)
     assert any(n.text.startswith("칼슘과 함께") for r in recs for n in r.notes)
 
 
 def test_detail_pairs_exclude_same_main_and_lift_complements():    # rules 10-12
-    pairs = rec.pairs("D0001", Profile())
+    pairs, source = rec.pairs("D0001", Profile())
+    assert source == "fallback"
     assert "vitamin_d" not in mains(pairs)
     assert pairs[0].notes and pairs[0].notes[0].text.startswith("비타민 D와 함께")
 

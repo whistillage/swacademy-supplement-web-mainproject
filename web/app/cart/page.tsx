@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import Header from "@/components/Header";
 import { AlertIcon, CheckIcon, CloseIcon } from "@/components/Icons";
 import { price, Thumb } from "@/components/ProductCard";
+import FallbackNote from "@/components/FallbackNote";
 import { krw, usd } from "@/lib/orders";
 import { api } from "@/lib/api";
 import { useStore } from "@/lib/store";
@@ -16,6 +17,7 @@ export default function CartPage() {
   const { cart, profile, ready } = store;
   const [notes, setNotes] = useState<Record<string, Note[]>>({});
   const [adds, setAdds] = useState<Rec[]>([]);
+  const [addsSource, setAddsSource] = useState("");
   const ids = useMemo(() => cart.map((c) => c.item.id), [cart]);
 
   useEffect(() => {
@@ -25,6 +27,7 @@ export default function CartPage() {
       .then((r) => {
         setNotes(r.notes);
         setAdds(r.adds);
+        setAddsSource(r.source);
       })
       .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -111,6 +114,7 @@ export default function CartPage() {
           {adds.length > 0 && (
             <section className="mt-4 flex flex-col gap-3.5">
               <h2 className="text-xl font-extrabold">함께 사면 좋은 영양제</h2>
+              <FallbackNote show={addsSource === "fallback"} />
               <div className="grid grid-cols-[repeat(auto-fill,minmax(min(260px,100%),1fr))] gap-3">
                 {adds.map((r) => (
                   <div key={r.item.id} className="card flex items-center gap-3 rounded-[14px] p-3">

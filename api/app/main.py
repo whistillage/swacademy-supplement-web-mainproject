@@ -20,7 +20,7 @@ from . import agent, catalog, config, seed
 from .auth import DEV_LOGIN, TokenOut, current_user, issue_session, optional_user
 from .auth import router as auth_router
 from .db import get_db, init_db
-from .engine import bundle, images, rec, ref, reviews
+from .engine import bundle, helper, images, rec, ref, reviews
 from .me import delivered_item_ids, profile_for
 from .me import router as me_router
 from .oauth import router as oauth_router
@@ -78,7 +78,9 @@ def health():
     return {"ok": True, "bundle": str(config.BUNDLE_DIR), "model": bundle.manifest.get("modelVersion"),
             "items": len(bundle.items), "users": len(bundle.user_row), "reference": str(config.REFERENCE_DIR),
             "text_vectors": {side: m.get("modelVersion") for side, m in bundle.text_manifests.items()},
-            "dataset_reviews": reviews.summary(), "images": images.summary()}
+            "dataset_reviews": reviews.summary(), "images": images.summary(),
+            "spike": {"mcp": config.SPIKE_MCP_URL, "agent": config.SPIKE_AGENT_URL} if config.SPIKE_KEY else None,
+            "helper": f"claude ({helper.model})" if helper.ready() else "rules"}
 
 
 @app.get("/meta")
@@ -134,10 +136,11 @@ def item(item_id: str):
 
 @app.post("/items/{item_id}/context")
 def item_context(item_id: str, body: RecommendRequest, user: User | None = Depends(optional_user)):
-    """상품 상세: 추천 이유·성분 겹침·주의 + 함께 먹으면 좋은 영양제."""
+    """상품 상세: 추천 이유·성분 겹침·주의 + 함께 먹으면 좋은 영양제 (source: spike / fallback = 대체 목록)."""
     _item(item_id)
     profile = resolve(body.profile, user)
-    return {"notes": rec.item_notes(item_id, profile), "pairs": rec.pairs(item_id, profile, limit=body.limit or 8)}
+    pairs, source = rec.pairs(item_id, profile, limit=body.limit or 8)
+    return {"notes": rec.item_notes(item_id, profile), "pairs": pairs, "source": source}
 
 
 @app.get("/ranking")
@@ -165,27 +168,33 @@ def cart_check(body: ItemsRequest, user: User | None = Depends(optional_user)):
     for i in items:
         _item(i)
     notes = {i: [n for n in rec.item_notes(i, profile, extra_owned=items) if n.kind == "caution"] for i in items}
-    adds, _ = rec.recommend(profile, extra_owned=items, limit=4) if items else ([], "")
-    return {"notes": notes, "adds": adds}
+    adds, source = rec.recommend(profile, extra_owned=items, limit=4) if items else ([], "")
+    return {"notes": notes, "adds": adds, "source": source}
 
 
 @app.post("/wishlist/comments")
 def wishlist(body: ItemsRequest, user: User | None = Depends(optional_user)):
-    """관심 상품마다 AI 한마디 + 관심 상품과 비슷한 상품."""
+    """관심 상품마다 AI 한마디 + 관심 상품과 비슷한 상품 (source: spike / fallback = 대체 목록)."""
     profile = resolve(body.profile, user)
     items = [w.item_id for w in user.wishlist if w.item_id in bundle.by_id] if user else body.items
+    similar, source = rec.similar_items(items, profile, limit=5) if items else ([], "")
     return {"comments": {i: rec.item_notes(i, profile) for i in items if i in bundle.by_id},
-            "similar": rec.similar_items(items, profile, limit=5) if items else []}
+            "similar": similar, "source": source}
 
 
 @app.post("/agent/chat")
 def chat(body: ChatRequest, user: User | None = Depends(optional_user), db: Session = Depends(get_db)):
-    """답: reply(글), items(상품), goals, table(표: 리뷰 요약·섭취량·비교), actions(담아 준 것)."""
+    """AI 영양 도우미. 답: reply(글), items(상품), goals, table(표: 리뷰 요약·섭취량·비교), actions(담아 준 것).
+    사이트의 Claude(chat_claude.py)가 답하고, Claude 를 쓸 수 없으면 규칙 도우미(agent.py)가 답한다."""
     if body.viewing:
         _item(body.viewing)
-    return agent.chat(rec, resolve(body.profile, user), body.message, body.viewing, body.history,
-                      user=user, db=db if user else None,
-                      recent=[i for i in body.recent if i in bundle.by_id])
+    profile, recent = resolve(body.profile, user), [i for i in body.recent if i in bundle.by_id]
+    out = helper.chat(profile, body.message, body.viewing, body.history, user=user, db=db if user else None,
+                      recent=recent)
+    if out is None:                    # Claude 를 쓸 수 없음 (키 없음, API 고장): 규칙 도우미
+        out = agent.chat(rec, profile, body.message, body.viewing, body.history, user=user,
+                         db=db if user else None, recent=recent)
+    return out
 
 
 # ---------- 리뷰 (DB) ----------

@@ -120,15 +120,15 @@ export const api = {
   facets: () => call<Facets>("/items/facets"),
   item: (id: string) => call<{ item: Item; cautions: string[] }>(`/items/${id}`),
   itemContext: (id: string, profile: Profile) =>
-    send<{ notes: Note[]; pairs: Rec[] }>("POST", `/items/${id}/context`, { profile, limit: 4 }),
+    send<{ notes: Note[]; pairs: Rec[]; source: "spike" | "fallback" }>("POST", `/items/${id}/context`, { profile, limit: 4 }),
   ranking: (limit = 6, f: { ingredient?: string; target?: string } = {}, offset = 0) =>
     call<Rec[]>(`/ranking?${qs({ ...f, limit, offset })}`),
   recommend: (profile: Profile, opts: { goals?: string[]; extra_owned?: string[]; limit?: number } = {}) =>
-    send<{ source: "model" | "similar" | "popular"; items: Rec[] }>("POST", "/recommend", { profile, ...opts }),
+    send<{ source: "model" | "similar" | "popular" | "fallback"; items: Rec[] }>("POST", "/recommend", { profile, ...opts }),
   cartCheck: (profile: Profile, items: string[]) =>
-    send<{ notes: Record<string, Note[]>; adds: Rec[] }>("POST", "/cart/check", { profile, items }),
+    send<{ notes: Record<string, Note[]>; adds: Rec[]; source: string }>("POST", "/cart/check", { profile, items }),
   wishlist: (profile: Profile, items: string[]) =>
-    send<{ comments: Record<string, Note[]>; similar: Rec[] }>("POST", "/wishlist/comments", { profile, items }),
+    send<{ comments: Record<string, Note[]>; similar: Rec[]; source: string }>("POST", "/wishlist/comments", { profile, items }),
   chat: (profile: Profile, message: string, viewing?: string, history: ChatTurn[] = [], recent: string[] = []) =>
     send<ChatReply>("POST", "/agent/chat", { profile, message, viewing, history, recent }),
 

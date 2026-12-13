@@ -1,77 +1,134 @@
-"""Scores from the model (or a stand-in for people the model does not know) plus the rules."""
+"""Recommendation lists: SPiKE's recommend (model + post-processing rules), with the site's notes on each card.
 
-import numpy as np
+  recommend      user_id (a member in the training data) or user_items (영양제함 + 장바구니), inputs = the goals
+                 asked for + the health info the member agreed to share (pregnancy, allergies, vegan)
+  pairs          상품 상세 '함께 먹으면 좋은': viewing_item + user_id (데이터 속 회원) 또는 user_items (영양제함)
+  similar_items  관심 '비슷한 상품': purpose "similar", user_items = 관심 상품 (학습 벡터의 코사인)
+  ranking, and lists with nothing to go on (손님, 빈 영양제함): the site's popularity + the site's rules, as before.
 
-from . import config
+Card notes: reasons from the rules SPiKE says it applied (Recommendation.items[].applied), in the site's words;
+cautions (allergy, pregnancy, ingredients already taken) always checked by the site itself.
+SPiKE has no rule for ingredients entered without a product (taking_ingredients): the site drops items whose main
+ingredient is one of them (rule 4) after the list comes back.
+When SPiKE cannot be reached the list falls back to the site's popularity + rules, with source "fallback".
+"""
+
+import logging
+
 from .bundle import Bundle, Item
 from .reference import Reference
 from .reviews import DatasetReviews
 from .rules import Context, Rules, context_from, josa, with_
 from .schemas import IngredientOut, ItemOut, Note, Profile, Rec
+from .spike import McpClient, SpikeDown, SpikeToolError
+
+log = logging.getLogger("uvicorn.error")
+
+# Rule names in SPiKE's supplement spec (mySPiKE-serving specs/supplement.json, version 2) -> the site's lifts
+FIRED = {"보고 있는 상품과 같이 먹는 성분 올리기": "view_complement", "같이 먹는 성분 올리기": "complement",
+         "산 브랜드 올리기": "brand"}
+MAX_USER_ITEMS = 500
+SLACK = 10                      # extra items asked for when the site drops some afterwards (taking_ingredients)
 
 
 class Recommender:
-    def __init__(self, bundle: Bundle, ref: Reference, reviews: DatasetReviews | None = None, images=None):
+    def __init__(self, bundle: Bundle, ref: Reference, reviews: DatasetReviews | None = None, images=None,
+                 spike: McpClient | None = None):
         self.b, self.ref = bundle, ref
         self.reviews = reviews or DatasetReviews()
         self.images = images                    # images.ItemImages: 아마존 대표 이미지 주소
+        self.spike = spike                      # None: SPiKE 를 쓰지 않음 (SPIKE_KEY 없음) -> 사이트의 인기 순 + 규칙
         self.rules = Rules(bundle, ref)
         pop = bundle.popularity
         self._pop_score = (pop - pop.mean()) / (pop.std() or 1.0)
-        e = bundle.item_emb
-        self._unit_emb = e / (np.linalg.norm(e, axis=1, keepdims=True) + 1e-9)
 
-    # ---------- scores ----------
-    def scores(self, profile: Profile, seed_items: list[str]) -> tuple[np.ndarray, str]:
-        """Model score for a known user; else similarity to what they take (기타 1-7); else popularity."""
-        b = self.b
-        if profile.user_id in b.user_row:
-            return b.item_emb @ b.user_emb[b.user_row[profile.user_id]], "model"
-        rows = [b.by_id[i].row for i in seed_items if i in b.by_id]
-        if rows:
-            v = b.item_emb[rows].mean(axis=0)
-            return b.item_emb @ v + 0.1 * self._pop_score, "similar"
-        return self._pop_score.copy(), "popular"
+    # ---------- what to send ----------
+    def inputs(self, profile: Profile, goals=()) -> dict:
+        """recommend 의 inputs. 건강 정보(임신·수유, 알레르기, 비건)는 동의했을 때만."""
+        out = {}
+        if goals:
+            out["goals"] = [f"goal:{g}" for g in goals]
+        if profile.health_consent:
+            if profile.pregnancy != "none":
+                out["pregnancy"] = [profile.pregnancy]
+            if profile.allergens:
+                out["allergies"] = sorted(profile.allergens)
+            if profile.vegan:
+                out["diet"] = ["vegan"]
+        return out
 
-    def similar_to(self, item_ids: list[str], use_text: bool = False) -> np.ndarray:
-        """Cosine to the mean of the given items. use_text mixes in the item profile text vectors (TEXT_ITEM_DIR):
-        they know items by what they are, so items with few purchases still find their look-alikes."""
-        rows = [self.b.by_id[i].row for i in item_ids if i in self.b.by_id]
-        if not rows:
-            return self._pop_score.copy()
-        s = self._unit_emb @ self._unit_emb[rows].mean(axis=0)
-        t = self.b.item_text
-        if use_text and t is not None:
-            w = config.TEXT_SIMILAR_WEIGHT
-            s = (1 - w) * s + w * (t @ t[rows].mean(axis=0))
-        return s
+    def basis(self, profile: Profile, items=()) -> dict:
+        """user_id (학습 데이터의 회원) + items (영양제함·장바구니), 둘 다 없으면 {}"""
+        out = {}
+        if profile.user_id in self.b.user_row:
+            out["user_id"] = profile.user_id
+        given = [i for i in dict.fromkeys(items) if i in self.b.by_id][-MAX_USER_ITEMS:]
+        if given:
+            out["user_items"] = given
+        return out
+
+    def _spike(self, ctx: Context, profile: Profile, limit: int, **arguments) -> list[Rec]:
+        """SPiKE recommend -> cards. Raises SpikeDown / SpikeToolError."""
+        if self.spike is None:
+            raise SpikeDown("SPiKE 를 쓰지 않음")
+        taken = set(profile.taking_ingredients)
+        res = self.spike.recommend(n=min(100, limit + (SLACK if taken else 0)), **arguments)
+        s = self.rules.seen(ctx)
+        rows = []
+        for x in res.get("items") or []:
+            it = self.b.by_id.get(x["item_id"])
+            if it is None or (taken and self.rules.main(it.id) in taken):
+                continue
+            fired = {FIRED[a] for a in x.get("applied", []) if a in FIRED}
+            rows.append((it, x["score"], self.rules.reasons(it, s, ctx, fired) + self.rules.cautions(it, s, ctx)))
+        return self._out(rows[:limit])
+
+    def _fallback(self, why: Exception, what: str) -> None:
+        if self.spike is not None:
+            log.warning("SPiKE %s 대신 사이트의 인기 순 + 규칙으로: %s", what, why)
 
     # ---------- lists ----------
     def recommend(self, profile: Profile, goals=(), extra_owned=(), limit=10) -> tuple[list[Rec], str]:
+        """source: model (학습 데이터의 회원) / similar (영양제함·장바구니) / popular (기준 없음, 사이트의 인기 순) /
+        fallback (기준은 있지만 SPiKE 를 쓰지 않거나 닿지 않아 사이트의 인기 순 + 규칙: 화면에 '대체 목록')"""
         ctx = context_from(profile, self.b, extra_owned=extra_owned, goals=goals)
-        s, source = self.scores(profile, ctx.owned)
-        return self._out(self.rules.apply(s, ctx, limit)), source
+        basis = self.basis(profile, [*profile.taking, *extra_owned])
+        if basis:
+            try:
+                recs = self._spike(ctx, profile, limit, **basis, inputs=self.inputs(profile, goals))
+                return recs, "model" if "user_id" in basis else "similar"
+            except (SpikeDown, SpikeToolError) as e:
+                self._fallback(e, "recommend")
+        return self._out(self.rules.apply(self._pop_score.copy(), ctx, limit)), "fallback" if basis else "popular"
 
-    def pairs(self, item_id: str, profile: Profile, limit=8) -> list[Rec]:
-        """상품 상세 "함께 먹으면 좋은" (rules 10-12): similar-purchase scores + the viewing item."""
+    def pairs(self, item_id: str, profile: Profile, limit=8) -> tuple[list[Rec], str]:
+        """상품 상세 "함께 먹으면 좋은" (rules 10-12). source: spike / fallback"""
         ctx = context_from(profile, self.b, viewing=item_id)
-        s = self.similar_to([item_id]) * 0.5
-        if profile.user_id in self.b.user_row:
-            s = s + 0.5 * (self.scores(profile, [])[0])
-        return self._out(self.rules.apply(s, ctx, limit))
+        try:
+            return self._spike(ctx, profile, limit, viewing_item=item_id, **self.basis(profile, profile.taking),
+                               inputs=self.inputs(profile)), "spike"
+        except (SpikeDown, SpikeToolError) as e:
+            self._fallback(e, "pairs")
+        return self._out(self.rules.apply(self._pop_score.copy(), ctx, limit)), "fallback"
 
     def ranking(self, limit=10) -> list[Rec]:
         ctx = Context()
         return self._out(self.rules.apply(self._pop_score.copy(), ctx, limit, owned_excluded=False))
 
-    def similar_items(self, item_ids: list[str], profile: Profile, limit=8) -> list[Rec]:
+    def similar_items(self, item_ids: list[str], profile: Profile, limit=8) -> tuple[list[Rec], str]:
+        """관심 상품과 비슷한 상품 (학습 벡터의 코사인, 함께 먹는 성분 규칙 없음). source: spike / fallback"""
         ctx = context_from(profile, self.b)
         ctx.owned = []                                   # 관심 상품과 비슷한 상품: no complement logic
-        s = self.similar_to(item_ids, use_text=True)
-        for i in item_ids:
-            if i in self.b.by_id:
-                s[self.b.by_id[i].row] = -1e9
-        return self._out(self.rules.apply(s, ctx, limit))
+        given = [i for i in dict.fromkeys(item_ids) if i in self.b.by_id][-MAX_USER_ITEMS:]
+        try:
+            return self._spike(ctx, profile, limit, purpose="similar", user_items=given,
+                               inputs=self.inputs(profile)), "spike"
+        except (SpikeDown, SpikeToolError) as e:
+            self._fallback(e, "similar")
+        s = self._pop_score.copy()
+        for i in given:
+            s[self.b.by_id[i].row] = -1e9
+        return self._out(self.rules.apply(s, ctx, limit)), "fallback"
 
     # ---------- per-item notes (관심 AI 코멘트, 장바구니 알림, 상세) ----------
     def item_notes(self, item_id: str, profile: Profile, extra_owned=()) -> list[Note]:

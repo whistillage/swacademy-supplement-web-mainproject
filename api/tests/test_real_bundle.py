@@ -83,9 +83,9 @@ def test_kg_ingredients_resolve_to_the_reference(real):
 
 def test_model_users_get_model_scores_and_rules_hold(real):
     b, _, rec, _, config = real
-    for uid in list(b.user_row)[::3000]:
+    for uid in list(b.user_row)[::3000]:                               # SPiKE 없이: 사이트의 인기 순 + 규칙
         recs, source = rec.recommend(rec_profile(uid), limit=10)
-        assert source == "model" and len(recs) == 10
+        assert source == "fallback" and len(recs) == 10
         owned = {b.main_ing[b.items[r].id] for r in b.purchases[b.user_row[uid]]} - {None}
         ms = [m for m in mains(recs) if m]
         assert not set(ms) & owned                                       # rule 4
@@ -139,15 +139,11 @@ def test_user_text_vectors_are_from_the_same_run(real):
     assert check_text_user(TEXT_USER, real[0])["modelVersion"] == real[0].manifest["modelVersion"]
 
 
-@pytest.mark.skipif(TEXT_ITEM is None, reason="텍스트 벡터 폴더가 없음")
-def test_similar_items_use_text_vectors(real):
+def test_similar_items_leave_out_the_wishlist(real):
     b, _, rec, _, _ = real
     seed = next(it for it in b.items if b.main_ing[it.id] == "vitamin_d")
-    with_text = rec.similar_to([seed.id], use_text=True)
-    without = rec.similar_to([seed.id])
-    assert not np.allclose(with_text, without)
-    out = rec.similar_items([seed.id], rec_profile(None), limit=5)
-    assert len(out) == 5 and seed.id not in [r.item.id for r in out]
+    out, source = rec.similar_items([seed.id], rec_profile(None), limit=5)
+    assert source == "fallback" and len(out) == 5 and seed.id not in [r.item.id for r in out]
 
 
 # ---------- 데이터셋 리뷰 ----------
@@ -230,7 +226,7 @@ def test_api_with_real_bundle_and_demo_users(tmp_path):
     assert out["health"]["items"] == 18129 and out["health"]["text_vectors"].get("item")
     assert out["recommend_guest"] == 10 and out["accounts"] == 3 and out["demo_login"]
     for email, u in ((k, v) for k, v in out.items() if "@" in k):
-        assert u["model"] and u["source"] == "model", email
+        assert u["model"] and u["source"] in ("model", "fallback"), email      # fallback: SPiKE 없이
         assert u["orders"] >= 1 and u["delivered"] and u["reviews"] == u["dataset"] >= 1, (email, u)
         assert u["cabinet"] >= 1 and u["mine_once"] and u["no_dup"] and u["summary_ok"], (email, u)
 

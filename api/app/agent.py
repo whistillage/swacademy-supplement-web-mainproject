@@ -1,9 +1,8 @@
-"""AI 영양 도우미 (AI 찾기): 고민 → 건강 목표 → 성분 → 상품.
+"""규칙 도우미: 고민 → 건강 목표 → 성분 → 상품 (낱말 표로 알아듣고, 정해진 문장으로 답한다).
 
-This is a rule-based stand-in so the service runs end to end. Tools (agent_tools.py): 리뷰 요약, 하루 섭취량 점검,
-비교표, 담아 주기 (영양제함·장바구니·관심). To use an LLM, replace `understand()` (turn the
-message into goals / ingredients) and `compose()` (write the reply) and keep the rest: the products still come
-from the recommender and its rules, so the model cannot recommend a drug ingredient or something already taken.
+AI 영양 도우미는 사이트의 Claude(chat_claude.py)다. 이 규칙 도우미는 Claude 를 쓸 수 없을 때(ANTHROPIC_API_KEY 가
+없거나 Claude API 가 고장) 대신 답한다. Tools (agent_tools.py): 리뷰 요약, 하루 섭취량 점검, 비교표, 담아 주기
+(영양제함·장바구니·관심). 상품은 추천기(service.py: SPiKE recommend, 닿지 않으면 사이트의 인기 순 + 규칙)에서 온다.
 """
 
 import re
@@ -248,7 +247,7 @@ def about(rec: Recommender, iid: str, profile: Profile) -> dict:
     """한 상품에 대한 질문 ('그거 같이 먹어도 돼?')."""
     item = rec.b.by_id[iid]
     notes = rec.item_notes(iid, profile)
-    recs = rec.pairs(iid, profile, limit=4)
+    recs, _ = rec.pairs(iid, profile, limit=4)
     reply = f"‘{item.name}’ 기준으로 말씀드릴게요. " + " ".join(n.text for n in notes)
     caut = rec.cautions_text(iid)
     if caut:

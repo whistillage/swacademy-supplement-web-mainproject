@@ -15,6 +15,16 @@ services:
       # 리뷰 본문 원본 구글 드라이브 주소. 처음 켤 때 한 번 api/data/raw/ 로 받는다 (README '리뷰 본문 받기').
       # 받지 않으려면: REVIEWS_URL= docker compose up
       REVIEWS_URL: ${REVIEWS_URL-https://drive.google.com/drive/folders/10FSwIsletz1ZLm-6ou1bOK7EoPOOcMXG}
+      # SPiKE 추천 서버 (이 컴퓨터에서 켠 MCP 서버와 추천 에이전트). 키는 셸이나 이 폴더의 .env 의 SPIKE_KEY=spk_supplement_…
+      # (git 에 올리지 않음). 없으면 목록은 사이트의 인기 순 + 규칙 (화면에 '대체 목록')
+      SPIKE_KEY: ${SPIKE_KEY:-}
+      SPIKE_MCP_URL: ${SPIKE_MCP_URL:-http://host.docker.internal:9301/mcp}
+      SPIKE_AGENT_URL: ${SPIKE_AGENT_URL:-http://host.docker.internal:9302/}
+      # AI 영양 도우미 (사이트의 Claude). 없으면 규칙 도우미가 답한다
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_WORKSPACE_ID: ${ANTHROPIC_WORKSPACE_ID:-}   # 작업 공간에 묶이지 않은 키일 때 (wrkspc_…)
+    extra_hosts:
+      - "host.docker.internal:host-gateway"            # 컨테이너 안에서 이 컴퓨터(SPiKE 서버)를 부르는 이름
     env_file:
       - path: ./api/.env                               # 소셜 로그인·실제 결제 키 (선택, 저장소에 올리지 않음)
         required: false

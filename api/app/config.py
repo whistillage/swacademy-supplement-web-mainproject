@@ -35,16 +35,25 @@ BUNDLE_DIR = _env_path("BUNDLE_DIR", API_DIR / "data" / "bundle", DOWNLOADS / "e
 
 # Text vectors of the same training run (tools/export_text_vectors.py). Optional: without them the server runs as
 # before. Their manifest modelVersion must equal the bundle's, or the server refuses to start (bundle.check_versions).
-#   TEXT_ITEM_DIR: item_text_emb.f32 + item_ids.txt (상품 프로필 텍스트의 투영 벡터, 코사인) -> 비슷한 상품
+#   TEXT_ITEM_DIR: item_text_emb.f32 + item_ids.txt (상품 프로필 텍스트의 투영 벡터) -> 지금은 버전 확인만
 #   TEXT_USER_DIR: user_text_emb.f32 (사용자 프로필 텍스트) -> 지금은 버전 확인만 (신규 회원 추천에 쓸 자리)
+# (예전에는 '비슷한 상품'에 텍스트 벡터 코사인을 반씩 섞었다. 재 보니 Recall@10 이 8% 낮아져, 비슷한 상품도 SPiKE 의
+#  학습 벡터만 쓴다: README 「SPiKE 연결」)
 _real = BUNDLE_DIR != DEMO_BUNDLE_DIR
 TEXT_ITEM_DIR = _env_path("TEXT_ITEM_DIR", *([API_DIR / "data" / "text_item", DOWNLOADS / "export_supplement_v2_text"]
                                              if _real else []))
 TEXT_USER_DIR = _env_path("TEXT_USER_DIR", *([API_DIR / "data" / "text_user", DOWNLOADS / "export_supplement_v2_text_user"]
                                              if _real else []))
 
-# 비슷한 상품 = (1 - w) * 학습 벡터 코사인 + w * 텍스트 투영 벡터 코사인. 텍스트 벡터가 없으면 학습 벡터만.
-TEXT_SIMILAR_WEIGHT = float(os.getenv("TEXT_SIMILAR_WEIGHT", "0.5"))
+# SPiKE 추천 서버 (app/spike.py). 추천 목록은 MCP 서버의 recommend, AI 영양 도우미의 추천은 추천 에이전트(A2A).
+# SPIKE_KEY 는 사이트 접근 키 (git 에 올리지 않는다). 비어 있으면 SPiKE 를 부르지 않고 사이트의 인기 순 + 규칙으로.
+SPIKE_KEY = os.getenv("SPIKE_KEY", "").strip()
+SPIKE_MCP_URL = os.getenv("SPIKE_MCP_URL", "http://127.0.0.1:9301/mcp")
+SPIKE_AGENT_URL = os.getenv("SPIKE_AGENT_URL", "http://127.0.0.1:9302/")
+
+# AI 영양 도우미 (app/chat_claude.py): 사이트의 Claude. ANTHROPIC_API_KEY (와 ANTHROPIC_WORKSPACE_ID) 가 없거나
+# Claude API 가 고장이면 규칙 도우미(app/agent.py)가 답한다.
+SITE_CHAT_MODEL = os.getenv("SITE_CHAT_MODEL", "claude-haiku-5-5")
 
 # Amazon users and reviews of the dataset, made by tools/build_amazon_data.py from raw/interactions.jsonl.
 #   reviews.sqlite: every review of the bundle's items (상품 상세의 리뷰 수·평점·리뷰 목록)

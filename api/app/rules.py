@@ -39,6 +39,23 @@ class Context:
     pregnancy: str = "none"
 
 
+@dataclass
+class Seen:
+    """What a context owns and views, for one list (Rules.seen)."""
+    rows: set
+    mains: set
+    contains: set
+    families: set
+    brands: set
+    targets: set
+    goes_with: dict             # ingredient -> the owned ingredient it goes with (rule 5)
+    view: Item | None
+    view_main: str | None
+    view_families: set
+    view_goes_with: dict        # ingredient -> the viewing item's main ingredient (rule 12)
+    goal_ings: set | None
+
+
 def context_from(profile: Profile, bundle: Bundle, extra_owned=(), viewing=None, goals=()) -> Context:
     owned = list(dict.fromkeys([*profile.taking, *extra_owned]))
     if profile.user_id in bundle.user_row:
@@ -107,25 +124,74 @@ class Rules:
                     break
         return out
 
-    # ---------- the pipeline ----------
-    def apply(self, scores: np.ndarray, ctx: Context, limit: int = config.LIST_LENGTH,
-              owned_excluded: bool = True) -> list[tuple[Item, float, list[Note]]]:
+    # ---------- what a context owns and views (worked out once per list) ----------
+    def seen(self, ctx: Context) -> "Seen":
         b, ref = self.b, self.ref
         owned_items = [b.by_id[i] for i in ctx.owned]
-        owned_rows = {it.row for it in owned_items}
         owned_mains = {self.main(it.id) for it in owned_items} - {None} | ctx.owned_ingredients
-        owned_contains = set().union(*(b.contains_ing.get(it.id, set()) for it in owned_items)) | ctx.owned_ingredients
-        owned_families = {f for it in owned_items for f in it.many("in_product_family")}
-        owned_brands = {x for it in owned_items for x in it.many("made_by_brand")}
-        owned_targets = {x for it in owned_items for x in it.many("intended_for")}
-        goes_with = self.complements_of(owned_mains)
-
         view = b.by_id.get(ctx.viewing or "")
         view_main = self.main(view.id) if view else None
-        view_families = set(view.many("in_product_family")) if view else set()
-        view_goes_with = self.complements_of({view_main}) if view_main else {}
+        return Seen(
+            rows={it.row for it in owned_items},
+            mains=owned_mains,
+            contains=set().union(*(b.contains_ing.get(it.id, set()) for it in owned_items)) | ctx.owned_ingredients,
+            families={f for it in owned_items for f in it.many("in_product_family")},
+            brands={x for it in owned_items for x in it.many("made_by_brand")},
+            targets={x for it in owned_items for x in it.many("intended_for")},
+            goes_with=self.complements_of(owned_mains),
+            view=view, view_main=view_main,
+            view_families=set(view.many("in_product_family")) if view else set(),
+            view_goes_with=self.complements_of({view_main}) if view_main else {},
+            goal_ings=set().union(*(ref.goal_ingredients.get(g, set()) for g in ctx.goals)) if ctx.goals else None)
 
-        goal_ings = set().union(*(ref.goal_ingredients.get(g, set()) for g in ctx.goals)) if ctx.goals else None
+    # ---------- card notes: reasons for the rules that lifted an item, and safety cautions ----------
+    def reasons(self, it: Item, s: "Seen", ctx: Context, fired: set) -> list[Note]:
+        """fired: the lifts that happened (view_complement rule 12, complement rule 5, brand rule 6). The goal note
+        comes whenever the item's main ingredient is one of the goals'."""
+        ref, main, notes = self.ref, self.main(it.id), []
+        if "view_complement" in fired:
+            partner = s.view_goes_with.get(main)
+            notes.append(Note(kind="reason", level="good",
+                              text=f"{with_(ref.ko(partner))} 함께" if partner else "보고 있는 상품과 함께"))
+        if "complement" in fired:
+            partner = s.goes_with.get(main)
+            notes.append(Note(kind="reason", level="good",
+                              text=f"{with_(ref.ko(partner))} 함께 먹으면 좋아요" if partner
+                              else "드시는 영양제와 함께 먹으면 좋아요"))
+        if ctx.goals:
+            names = [ref.goals.get(g, g) for g in ctx.goals if main in ref.goal_ingredients.get(g, set())]
+            if names:
+                notes.append(Note(kind="reason", level="good", text=f"목표 · {names[0]}"))
+        if "brand" in fired:
+            notes.append(Note(kind="reason", text="자주 사시는 브랜드"))
+        return notes
+
+    def cautions(self, it: Item, s: "Seen", ctx: Context) -> list[Note]:
+        """기타 1-6 알레르기, 임신·수유 주의 성분, 이미 드시는 성분: 사이트가 늘 직접 확인한다."""
+        ref, notes = self.ref, []
+        hit = self.allergens_of(it) & ctx.allergens
+        if hit:
+            notes.append(Note(kind="caution", level="warn",
+                              text=f"알레르기 확인: {', '.join(ref.allergen_names.get(a, a) for a in sorted(hit))}"))
+        if ctx.pregnancy in ("pregnant", "lactating"):
+            preg = self.pregnancy_cautions(it.id)
+            if preg:
+                notes.append(Note(kind="caution", level="warn", text=f"임신·수유 중 섭취 주의 성분: {', '.join(preg)}"))
+        overlap = self.b.contains_ing.get(it.id, set()) & s.contains
+        if overlap:
+            notes.append(Note(kind="caution", level="warn",
+                              text=f"이미 드시는 성분 포함: {', '.join(ref.ko(i, i) for i in sorted(overlap))}"))
+        return notes
+
+    # ---------- the pipeline (사이트의 인기 순 목록과 SPiKE 에 닿지 않을 때의 대체 목록) ----------
+    def apply(self, scores: np.ndarray, ctx: Context, limit: int = config.LIST_LENGTH,
+              owned_excluded: bool = True) -> list[tuple[Item, float, list[Note]]]:
+        b = self.b
+        s_ = self.seen(ctx)
+        owned_rows, owned_mains, owned_families = s_.rows, s_.mains, s_.families
+        owned_brands, owned_targets, goes_with = s_.brands, s_.targets, s_.goes_with
+        view, view_main, view_families, view_goes_with = s_.view, s_.view_main, s_.view_families, s_.view_goes_with
+        goal_ings = s_.goal_ings
 
         n_cand = min(len(b.items), max(limit * config.CANDIDATE_FACTOR, 50))
         order = np.argsort(-scores)[: n_cand * 3]
@@ -160,41 +226,23 @@ class Rules:
                 continue                                                           # 기타 1-1
 
             score = float(s) / std
-            notes: list[Note] = []
+            fired = set()
             if main and main in view_goes_with:                                    # rule 12
                 score += config.BOOST["very_strong"]
-                notes.append(Note(kind="reason", level="good",
-                                  text=f"{with_(ref.ko(view_goes_with[main]))} 함께"))
+                fired.add("view_complement")
             if main and main in goes_with:                                         # rule 5
                 score += config.BOOST["strong"]
-                notes.append(Note(kind="reason", level="good",
-                                  text=f"{with_(ref.ko(goes_with[main]))} 함께 먹으면 좋아요"))
-            if goal_ings is not None or ctx.goals:
-                names = [ref.goals.get(g, g) for g in ctx.goals if main in ref.goal_ingredients.get(g, set())]
-                if names:
-                    notes.append(Note(kind="reason", level="good", text=f"목표 · {names[0]}"))
+                fired.add("complement")
             if owned_brands & set(it.many("made_by_brand")):                       # rule 6
                 score += config.BOOST["weak"]
-                notes.append(Note(kind="reason", text="자주 사시는 브랜드"))
+                fired.add("brand")
             if owned_targets & targets:                                            # rule 7
                 score += config.BOOST["weak"]
-
-            hit = self.allergens_of(it) & ctx.allergens                            # 기타 1-6
-            if hit:
+            if self.allergens_of(it) & ctx.allergens:                              # 기타 1-6
                 score += config.PENALTY["strong"]
-                notes.append(Note(kind="caution", level="warn",
-                                  text=f"알레르기 확인: {', '.join(ref.allergen_names.get(a, a) for a in sorted(hit))}"))
-            if ctx.pregnancy in ("pregnant", "lactating"):
-                preg = self.pregnancy_cautions(it.id)
-                if preg:
-                    score += config.PENALTY["weak"]
-                    notes.append(Note(kind="caution", level="warn",
-                                      text=f"임신·수유 중 섭취 주의 성분: {', '.join(preg)}"))
-            overlap = ings & owned_contains
-            if overlap:
-                notes.append(Note(kind="caution", level="warn",
-                                  text=f"이미 드시는 성분 포함: {', '.join(ref.ko(i, i) for i in sorted(overlap))}"))
-            out.append((it, score, notes))
+            if ctx.pregnancy in ("pregnant", "lactating") and self.pregnancy_cautions(it.id):
+                score += config.PENALTY["weak"]
+            out.append((it, score, self.reasons(it, s_, ctx, fired) + self.cautions(it, s_, ctx)))
 
         out.sort(key=lambda x: -x[1])
         mains, brands, final = Counter(), Counter(), []

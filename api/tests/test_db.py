@@ -105,7 +105,7 @@ def test_cabinet_drives_recommendations(client):
     assert cab[0]["item"]["id"] == "D0008" and cab[0]["days_left"] == 90 and cab[0]["reorder_alert"]
     # 로그인한 요청은 본문 profile 이 비어 있어도 DB 영양제함으로 추천한다
     recs = client.post("/recommend", headers=h, json={"profile": {}}).json()
-    assert recs["source"] == "similar"
+    assert recs["source"] == "fallback"                          # SPiKE 없이 (test_spike.py)
     assert all(r["item"]["main"]["id"] != "calcium" for r in recs["items"])
     assert client.put("/me/cabinet/NOPE", headers=h, json={}).status_code == 404
 

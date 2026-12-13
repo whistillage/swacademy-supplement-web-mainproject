@@ -10,6 +10,7 @@ import { BottleIcon } from "@/components/Icons";
 import GoalIcon3D from "@/components/GoalIcon3D";
 import { askAgent } from "@/components/AgentDock";
 import { GRID, SectionTitle, Skeleton } from "@/components/Section";
+import FallbackNote from "@/components/FallbackNote";
 import { GOALS, type GoalId } from "@/lib/goals";
 import { api } from "@/lib/api";
 import { daysLeft, useStore } from "@/lib/store";
@@ -287,6 +288,7 @@ export default function Home() {
               </Link>
             )}
           </SectionTitle>
+          <FallbackNote show={personal && source === "fallback"} />
           <div className={GRID}>
             {recs === null ? <Skeleton /> : recs.map((r) => <ProductCard key={r.item.id} item={r.item} notes={r.notes} />)}
           </div>

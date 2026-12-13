@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import Header from "@/components/Header";
 import { ChatIcon } from "@/components/Icons";
 import ProductCard, { price, Thumb } from "@/components/ProductCard";
+import FallbackNote from "@/components/FallbackNote";
 import { api } from "@/lib/api";
 import { useStore } from "@/lib/store";
 import LoginPrompt from "@/components/LoginPrompt";
@@ -15,6 +16,7 @@ export default function WishlistPage() {
   const { wishlist, profile, ready } = store;
   const [comments, setComments] = useState<Record<string, Note[]>>({});
   const [similar, setSimilar] = useState<Rec[]>([]);
+  const [similarSource, setSimilarSource] = useState("");
 
   useEffect(() => {
     if (!ready || wishlist.length === 0) return;
@@ -23,6 +25,7 @@ export default function WishlistPage() {
       .then((r) => {
         setComments(r.comments);
         setSimilar(r.similar);
+        setSimilarSource(r.source);
       })
       .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -90,6 +93,7 @@ export default function WishlistPage() {
         {similar.length > 0 && (
           <section className="flex flex-col gap-3.5">
             <h2 className="text-xl font-extrabold">관심 상품과 비슷한 상품</h2>
+            <FallbackNote show={similarSource === "fallback"} />
             <div className="grid grid-cols-[repeat(auto-fill,minmax(min(180px,100%),1fr))] gap-3.5">
               {similar.map((r) => (
                 <ProductCard key={r.item.id} item={r.item} notes={r.notes} />

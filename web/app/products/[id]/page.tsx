@@ -7,6 +7,7 @@ import AgentChat from "@/components/AgentChat";
 import Header from "@/components/Header";
 import { HeartIcon, PillIcon } from "@/components/Icons";
 import ProductCard, { price } from "@/components/ProductCard";
+import FallbackNote from "@/components/FallbackNote";
 import { api } from "@/lib/api";
 import { useStore } from "@/lib/store";
 import { askAgent } from "@/components/AgentDock";
@@ -166,6 +167,7 @@ export default function ProductPage() {
   const [cautions, setCautions] = useState<string[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
   const [pairs, setPairs] = useState<Rec[]>([]);
+  const [pairsSource, setPairsSource] = useState("");
   const [reviews, setReviews] = useState<Review[]>([]);
   const [summary, setSummary] = useState<ReviewSummary | null>(null);
   const [digest, setDigest] = useState<ReviewDigest | null>(null);
@@ -225,6 +227,7 @@ export default function ProductPage() {
       .then((r) => {
         setNotes(r.notes);
         setPairs(r.pairs);
+        setPairsSource(r.source);
       })
       .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -379,6 +382,7 @@ export default function ProductPage() {
 
           <section className="flex flex-col gap-3.5">
             <h2 className="text-xl font-extrabold">함께 먹으면 좋은 영양제</h2>
+            <FallbackNote show={pairsSource === "fallback"} />
             <div className="grid grid-cols-[repeat(auto-fill,minmax(min(170px,100%),1fr))] gap-3.5">
               {pairs.map((r) => (
                 <ProductCard key={r.item.id} item={r.item} notes={r.notes} />

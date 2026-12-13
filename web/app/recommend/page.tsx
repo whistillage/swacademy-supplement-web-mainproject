@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import Header from "@/components/Header";
 import ProductCard from "@/components/ProductCard";
 import { GRID, SectionTitle, Skeleton } from "@/components/Section";
+import FallbackNote from "@/components/FallbackNote";
 import { askAgent } from "@/components/AgentDock";
 import { api } from "@/lib/api";
 import { GOALS, type GoalId } from "@/lib/goals";
@@ -58,6 +59,7 @@ export default function RecommendPage() {
                 ? `지금 드시는 영양제와 같은 성분은 빼고 골랐어요${source === "model" ? " (구매 기록 모델)" : ""}.`
                 : "영양제함을 채우면 지금 드시는 것과 겹치지 않게 골라 드려요. 지금은 많이 찾는 상품을 보여 드려요."}
             </p>
+            <FallbackNote show={source === "fallback"} />
           </div>
           {!personal && (
             <Link href="/cabinet" className="text-sm font-bold text-brand-ink">
