@@ -135,6 +135,9 @@ class Helper:
         """답 {reply, goals, items, table?, actions?}. Claude 를 쓸 수 없으면 None (규칙 도우미가 답한다)."""
         if not self.ready():
             return None
+        if user is not None and not any(t.role == "bot" for t in history or []):
+            with self.lock:     # 사이트의 새 대화 (도우미의 답이 아직 없음): 추천 에이전트와도 새 대화로 (interior 와 같게)
+                self.a2a.pop(user.id, None)
         st = {"profile": profile, "viewing": viewing, "user": user, "db": db, "items": [], "goals": [],
               "table": None, "actions": []}
         turn = [{"role": "user", "content": f"<customer>\n{message}\n</customer>\n"

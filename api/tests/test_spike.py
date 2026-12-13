@@ -206,9 +206,23 @@ def test_a_question_goes_to_the_customer_and_the_answer_to_the_same_task():
     h = Helper(rec, engine.doses, agent, client=claude)
     first = h.chat(Profile(), "잠 영양제", user=member)
     assert first["items"] == [] and h.a2a["m1"]["task_id"] == "task-9"
-    second = h.chat(Profile(), "캡슐", user=member)
+    hist = [ChatTurn(role="me", text="잠 영양제"), ChatTurn(role="bot", text=first["reply"])]
+    second = h.chat(Profile(), "캡슐", history=hist, user=member)
     assert agent.sent[1]["task_id"] == "task-9" and agent.sent[1]["context_id"] == "ctx-1"
     assert [r.item.id for r in second["items"]] == ["D0006"]
+
+
+def test_a_new_site_chat_starts_a_new_agent_conversation():
+    """9-10-4: the agent's conversation is the site chat's: a new chat (no helper answer yet) does not carry it on."""
+    agent = FakeAgent(done(["D0006"]), done(["D0007"]))
+    member = SimpleNamespace(id="m1", cart=[])
+    ask = lambda n: [block("tool_use", id=f"t{n}", name="ask_spike", input={"customer_words": "추천해 줘"})]
+    claude = FakeClaude(ask(1), [block("text", text="골랐어요")], ask(2), [block("text", text="골랐어요")])
+    h = Helper(rec, engine.doses, agent, client=claude)
+    h.chat(Profile(), "추천해 줘", user=member)
+    assert h.a2a["m1"]["context_id"] == "ctx-1"
+    h.chat(Profile(), "추천해 줘", user=member)                       # a new site chat
+    assert agent.sent[1]["context_id"] is None and agent.sent[1]["task_id"] is None
 
 
 def test_spike_down_is_told_to_claude():
