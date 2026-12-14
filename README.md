@@ -120,23 +120,23 @@ http://localhost:3000 을 엽니다. 테스트는 `cd api && pytest`.
 ## 데이터 연결 (KG → 모델 → 후처리 → 서버 → 웹)
 
 ```
-supplement-kg-v2 ──▶ mySPiKE 학습 ──▶ ~/Downloads/export_supplement_v2        (모델 벡터 + KG 속성)
-                                  ├─▶ ~/Downloads/export_supplement_v2_text   (상품 텍스트 벡터)
-                                  └─▶ ~/Downloads/export_supplement_v2_text_user (사용자 텍스트 벡터)
-submission_supplement_v2/reference ──▶ 후처리 규칙 (api/app/rules.py)
+supplement-kg-v2 ──▶ mySPiKE 학습 ──▶ api/data/bundle     (모델 벡터 + KG 속성, export_supplement_v2 복사본)
+                                  ├─▶ api/data/text_item  (상품 텍스트 벡터)
+                                  └─▶ api/data/text_user  (사용자 텍스트 벡터)
+submission_supplement_v2/reference ──▶ api/data/reference ──▶ 후처리 규칙 (api/app/rules.py)
 supplement_submission_v1/.../raw/interactions.jsonl ──▶ api/data/amazon (아마존 리뷰·데이터셋 사용자 3명)
 ```
 
-서버는 켜질 때 아래 순서로 폴더를 찾습니다. 환경변수로 바꿀 수 있고, `TEXT_ITEM_DIR=` 처럼 비우면 그 폴더를 쓰지 않습니다.
+서버는 켜질 때 환경변수가 있으면 그 폴더를, 없으면 저장소 안의 복사본을 씁니다 (저장소 바깥 폴더는 보지 않음). `TEXT_ITEM_DIR=` 처럼 비우면 그 폴더를 쓰지 않습니다.
 
 | 무엇 | 환경변수 | 기본 |
 |---|---|---|
-| 모델 번들 | `BUNDLE_DIR` | `api/data/bundle` (저장소에 포함), 없으면 `~/Downloads/export_supplement_v2`, 없으면 `api/data/demo_bundle` (가짜 상품) |
-| 상품 텍스트 벡터 | `TEXT_ITEM_DIR` | `api/data/text_item` (저장소에 포함), 없으면 `~/Downloads/export_supplement_v2_text` |
+| 모델 번들 | `BUNDLE_DIR` | `api/data/bundle` (저장소에 포함), 없으면 `api/data/demo_bundle` (가짜 상품) |
+| 상품 텍스트 벡터 | `TEXT_ITEM_DIR` | `api/data/text_item` (저장소에 포함) |
 | 사용자 텍스트 벡터 | `TEXT_USER_DIR` | `api/data/text_user` (저장소에 포함, 지금은 버전 확인만) |
-| 후처리 표 | `REFERENCE_DIR` | `~/Downloads/submission_supplement_v2/reference`, 없으면 `api/data/reference` |
+| 후처리 표 | `REFERENCE_DIR` | `api/data/reference` (저장소에 포함, KG 파트의 submission_supplement_v2/reference 복사본) |
 | 아마존 리뷰·데이터셋 사용자 | `AMAZON_DIR` | `api/data/amazon` (저장소에 포함: 리뷰 색인·이미지·가격) |
-| 리뷰 본문 원본 | `AMAZON_RAW` | `api/data/raw/interactions.jsonl` (구글 드라이브에서 받음), 없으면 `~/Downloads/supplement-kg-v2/...` |
+| 리뷰 본문 원본 | `AMAZON_RAW` | `api/data/raw/interactions.jsonl` (구글 드라이브에서 받음) |
 
 켜질 때 확인하는 것 (틀리면 어느 폴더가 문제인지 말하고 서버가 멈춥니다):
 - 번들의 벡터·ID 파일이 manifest 의 sha256 과 같은지
@@ -210,8 +210,7 @@ SPiKE 쪽(하네스와 supplement 명세 v2)을 고쳐 사이트 규칙을 그�
 ### 아마존 리뷰와 데이터셋 사용자 3명 (자동)
 
 서버를 켜면 `api/data/amazon/reviews.sqlite` 가 없을 때 `interactions.jsonl` 을 찾아 알아서 만듭니다
-(처음 한 번 몇 분, 서버 터미널에 진행이 찍힘). 찾는 곳: `AMAZON_RAW`, 없으면
-`~/Downloads/supplement-kg-v2/data/supplement(_v2)/raw/interactions.jsonl`, `~/Downloads/supplement_submission_v1/...`.
+(처음 한 번 몇 분, 서버 터미널에 진행이 찍힘). 찾는 곳: `AMAZON_RAW`, 없으면 `api/data/raw/interactions.jsonl`.
 번들을 새 학습으로 바꾸면(modelVersion 이 다르면) 다시 만듭니다. 손으로 만들려면 `python tools/build_amazon_data.py <파일>`.
 
 `reviews.sqlite`(번들 상품의 아마존 리뷰 전부의 색인과 상품별 리뷰 수·평점, 100MB 안팎. 본문은 원본 파일에서 읽으므로
@@ -294,7 +293,7 @@ supplement_v2 KG 는 너무 많은 상품에 붙은 노드를 지워서 **비타
 
 ### 후처리 표 (reference)
 
-`~/Downloads/submission_supplement_v2/reference` 가 있으면 그 폴더를 씁니다. 없으면 `api/data/reference` 의 복사본(ingredients, routines, goal_map, health_goals, allergens, mfds_cautions, item_allergens, item_doses)을 씁니다. 다른 곳이면 `REFERENCE_DIR=...` 로 지정합니다. `item_allergens.csv`·`item_doses.csv` 는 NIH DSLD 라벨에서 뽑은 상품별 알레르기·성분 함량입니다 (실제 상품 ID 용).
+`api/data/reference` 의 복사본(ingredients, routines, goal_map, health_goals, allergens, mfds_cautions, item_allergens, item_doses)을 씁니다. 다른 곳이면 `REFERENCE_DIR=...` 로 지정합니다. `item_allergens.csv`·`item_doses.csv` 는 NIH DSLD 라벨에서 뽑은 상품별 알레르기·성분 함량입니다 (실제 상품 ID 용).
 
 ## 규칙이 어디 있나
 

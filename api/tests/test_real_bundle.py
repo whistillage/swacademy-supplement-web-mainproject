@@ -2,12 +2,12 @@
 
     cd api && pytest tests/test_real_bundle.py -v
 
-찾는 곳 (환경변수가 먼저):
-  REAL_BUNDLE_DIR     ~/Downloads/export_supplement_v2
-  REAL_TEXT_ITEM_DIR  ~/Downloads/export_supplement_v2_text
-  REAL_TEXT_USER_DIR  ~/Downloads/export_supplement_v2_text_user
+찾는 곳 (환경변수가 먼저, 없으면 저장소 안):
+  REAL_BUNDLE_DIR     api/data/bundle
+  REAL_TEXT_ITEM_DIR  api/data/text_item
+  REAL_TEXT_USER_DIR  api/data/text_user
   REAL_AMAZON_DIR     api/data/amazon (tools/build_amazon_data.py 결과)
-  REAL_REFERENCE_DIR  ~/Downloads/submission_supplement_v2/reference, 없으면 api/data/reference
+  REAL_REFERENCE_DIR  api/data/reference
 
 다른 테스트는 데모 번들로 서버(app.engine)를 띄우므로, 여기서는 번들을 따로 읽고, API 는 실제 번들을 가리키는
 환경변수로 서버를 새 프로세스에서 띄워 확인한다.
@@ -24,7 +24,6 @@ import numpy as np
 import pytest
 
 API = Path(__file__).resolve().parents[1]
-DOWNLOADS = API.parents[1]
 
 
 def _dir(env: str, *fallbacks: Path) -> Path | None:
@@ -34,11 +33,11 @@ def _dir(env: str, *fallbacks: Path) -> Path | None:
     return next((p for p in fallbacks if p.exists()), None)
 
 
-BUNDLE = _dir("REAL_BUNDLE_DIR", API / "data" / "bundle", DOWNLOADS / "export_supplement_v2")
-TEXT_ITEM = _dir("REAL_TEXT_ITEM_DIR", API / "data" / "text_item", DOWNLOADS / "export_supplement_v2_text")
-TEXT_USER = _dir("REAL_TEXT_USER_DIR", API / "data" / "text_user", DOWNLOADS / "export_supplement_v2_text_user")
+BUNDLE = _dir("REAL_BUNDLE_DIR", API / "data" / "bundle")
+TEXT_ITEM = _dir("REAL_TEXT_ITEM_DIR", API / "data" / "text_item")
+TEXT_USER = _dir("REAL_TEXT_USER_DIR", API / "data" / "text_user")
 AMAZON = _dir("REAL_AMAZON_DIR", API / "data" / "amazon")
-REFERENCE = _dir("REAL_REFERENCE_DIR", DOWNLOADS / "submission_supplement_v2" / "reference", API / "data" / "reference")
+REFERENCE = _dir("REAL_REFERENCE_DIR", API / "data" / "reference")
 
 pytestmark = pytest.mark.skipif(BUNDLE is None, reason="실제 번들 폴더가 없음 (REAL_BUNDLE_DIR)")
 

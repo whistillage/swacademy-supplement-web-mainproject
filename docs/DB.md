@@ -7,9 +7,9 @@
 | **회원 DB** | `api/data/service.db` (SQLite, 운영은 PostgreSQL) | 웹에서 회원이 | 회원·로그인·건강 정보·영양제함·관심·장바구니·주문·결제(payments, KG이니시스)·회원 리뷰 (아래 표) |
 | **리뷰 DB** | `api/data/amazon/reviews.sqlite` (SQLite, 읽기 전용, 100MB 안팎) | 서버가 켜질 때 한 번 만들고 그 뒤로 안 바꿈 | 데이터셋(아마존) 리뷰의 색인: `reviews`(상품·별점·시각·원본 파일 속 위치), `user_reviews`(학습 데이터 사용자의 리뷰), `item_stats`(상품별 리뷰 수·별점 합·별점별 수). **본문은 원본 `interactions.jsonl` 에서 그때그때 읽음** |
 | 상품 이미지·가격 | `api/data/amazon/item_meta.csv` (2MB 안팎) | 서버가 켜질 때 없으면 뒤에서 한 번 모음 | 상품 ID → 아마존 CDN 대표 이미지 주소, 가격(달러) (Amazon Reviews 2023 메타에서). 가격이 없는 상품은 분류별 중간값을 예상가로. 사진 파일은 저장하지 않음 |
-| 모델 번들 | `~/Downloads/export_supplement_v2` | 학습 파트가 내보냄 | 상품·사용자 벡터, 상품 이름, KG 속성, 산 상품 |
-| 텍스트 벡터 | `~/Downloads/export_supplement_v2_text`, `_text_user` | 학습 파트가 내보냄 | 상품·사용자 프로필 글의 투영 벡터 |
-| 후처리 표 | `~/Downloads/submission_supplement_v2/reference` | KG 파트 | 성분 사전, 건강 목표, 알레르기, DSLD 라벨, 식약처 주의사항 |
+| 모델 번들 | `api/data/bundle` (`BUNDLE_DIR`) | 학습 파트가 내보냄 | 상품·사용자 벡터, 상품 이름, KG 속성, 산 상품 |
+| 텍스트 벡터 | `api/data/text_item`, `api/data/text_user` | 학습 파트가 내보냄 | 상품·사용자 프로필 글의 투영 벡터 |
+| 후처리 표 | `api/data/reference` (`REFERENCE_DIR`) | KG 파트 | 성분 사전, 건강 목표, 알레르기, DSLD 라벨, 식약처 주의사항 |
 
 **눈으로 확인하기:** 서버와 웹앱을 켜고 http://localhost:8201/admin/data (로컬로 켰으면 3000) (마이페이지·로그인 화면 아래 '(개발용) 데이터·DB 보기').
 지금 쓰는 폴더와 modelVersion, DB 두 개의 표와 행 수가 나오고, 표를 누르면 행을 50개씩 보고 찾을 수 있습니다.
@@ -22,8 +22,7 @@ API 로는 `GET /admin/overview`, `GET /admin/db/{service|amazon}/{표}?q=&offse
 
 서버가 켜질 때 `reviews.sqlite` 가 없거나, 지금 번들과 다른 번들(modelVersion)로 만든 것이면 원본
 `interactions.jsonl` 을 찾아 다시 만듭니다 (1.5GB, 몇 분. 서버 터미널에 진행이 찍힘). 찾는 곳은 `AMAZON_RAW`,
-없으면 `~/Downloads/supplement-kg-v2/data/supplement_v2/raw/`, `.../data/supplement/raw/`,
-`~/Downloads/supplement_submission_v1/data/supplement/raw/` 순서. 코드: `api/app/amazon_build.py`.
+없으면 `api/data/raw/interactions.jsonl` (구글 드라이브에서 받음). 코드: `api/app/amazon_build.py`.
 
 - 번들 상품(`item_ids.txt`)의 리뷰만 남깁니다 (누가 썼든). 상품 카드·상세의 리뷰 수와 평점이 여기서 나옵니다.
 - 학습 데이터 사용자 중 무작위 3명을 골라 `demo_users.json` 에 적고, 서버가 그 3명을 회원 DB에 회원으로 만듭니다
