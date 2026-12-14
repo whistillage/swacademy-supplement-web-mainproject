@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from .db import get_db
 from .models import AuthIdentity, LoginSession, SignupTicket, User, utcnow
-from .security import hash_password, new_token, token_hash, verify_password
+from .security import new_token, token_hash, verify_password
 
 SESSION_DAYS = 30
 SIGNUP_MINUTES = 30

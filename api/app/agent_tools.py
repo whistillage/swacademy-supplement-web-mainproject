@@ -259,7 +259,6 @@ TARGETS = {   # 대상: (말, 이름)
     "wishlist": (["관심", "찜", "위시", "나중에"], "관심"),
 }
 ADD_WORDS = ["담아", "넣어", "추가", "찜해", "저장", "등록"]
-REMOVE_WORDS = ["빼줘", "빼 줘", "삭제", "지워"]
 
 
 def action_target(message: str) -> str | None:

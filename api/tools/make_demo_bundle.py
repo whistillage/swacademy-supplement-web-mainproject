@@ -94,7 +94,6 @@ P = [
     ("Oakwell", "Yohimbe Bark Extract, 90 Capsules", "yohimbe", [], "capsule", "Men's Health", []),
     ("Greenleaf", "Vitamin E 400 IU, 100 Softgels", "vitamin_e", [], "softgel", "Vitamins", []),
 ]
-STACK_OF = {i: n for n, r in enumerate(ROUTINES) for i in r}
 
 
 def slug(s: str) -> str:
