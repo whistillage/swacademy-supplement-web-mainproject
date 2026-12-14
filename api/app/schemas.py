@@ -51,6 +51,7 @@ class Rec(BaseModel):
     item: ItemOut
     score: float
     notes: list[Note] = []
+    reason: str | None = None                   # SPiKE 의 추천 이유 (도우미가 ask_spike 로 받은 상품만, 카드 첫 줄)
 
 
 class RecommendRequest(BaseModel):

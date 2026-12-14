@@ -153,11 +153,14 @@ export default function AgentChat({
                   </table>
                 </div>
               )}
+              {m.summary && m.items?.length ? (
+                <p className="text-[13px] font-bold text-brand-ink">💡 {m.summary}</p>
+              ) : null}
               {m.items?.map((r, n) => (
                 <Link
                   key={r.item.id}
                   href={`/products/${r.item.id}`}
-                  className="flex items-center gap-2 rounded-xl border border-line px-2.5 py-2 hover:border-[#b9d9cb]"
+                  className={`flex gap-2 rounded-xl border border-line px-2.5 py-2 hover:border-[#b9d9cb] ${r.reason ? "items-start" : "items-center"}`}
                 >
                   <span className="relative flex-none">
                     <Thumb size={44} src={r.item.image} />
@@ -167,9 +170,19 @@ export default function AgentChat({
                   </span>
                   <span className="flex min-w-0 flex-col">
                     <span className="truncate text-[13px] font-medium">{r.item.name}</span>
-                    <span className="truncate text-xs text-brand-ink">
-                      {r.notes.find((n) => n.kind === "reason")?.text ?? r.item.main?.name}
-                    </span>
+                    {r.reason ? (
+                      <>
+                        {/* SPiKE 의 추천 이유가 첫 줄 (받은 그대로), 사이트의 주의 문구는 그 아래 */}
+                        <span className="mt-0.5 rounded-md bg-mint-2 px-1.5 py-1 text-xs leading-snug text-brand-ink">{r.reason}</span>
+                        {r.notes.filter((x) => x.kind === "caution").map((x) => (
+                          <span key={x.text} className="mt-0.5 text-[11px] leading-snug text-warn">⚠ {x.text}</span>
+                        ))}
+                      </>
+                    ) : (
+                      <span className="truncate text-xs text-brand-ink">
+                        {r.notes.find((n) => n.kind === "reason")?.text ?? r.item.main?.name}
+                      </span>
+                    )}
                   </span>
                 </Link>
               ))}

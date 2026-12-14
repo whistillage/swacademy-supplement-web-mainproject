@@ -4,6 +4,7 @@
 보고 있는 상품, purpose), 카드 문구 (SPiKE 가 적용한 규칙 → 사이트의 말, 주의는 사이트가 직접), 성분만 입력한 것 빼기,
 닿지 않을 때의 대체 목록, 도우미의 도구와 되묻기 답.
 """
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -169,6 +170,35 @@ def test_helper_asks_spike_and_shows_its_items_as_cards():
     assert [r.item.id for r in out["items"]] == ["D0024", "D0025"]
     assert agent.sent[0]["data"] == {"n": 4, "user_items": ["D0008"],
                                      "inputs": {"goals": ["goal:eye"], "pregnancy": ["pregnant"]}}
+
+
+def test_spikes_reasons_go_on_the_cards():
+    """SPiKE 의 이유는 카드 첫 줄(reason)과 카드 위 요약으로, 사이트 Claude 에게도. 그 카드에는 사이트의 추천 문구를 빼고
+    주의 문구만 남긴다. 이유가 없는 상품은 사이트 문구 그대로."""
+    reply = AgentReply("completed", "추천했어요", {
+        "reason_summary": "드시는 「A」 중심으로 골랐어요",
+        "items": [{"item_id": "D0004", "reason": "드시는 「A」에 가까운 제품이에요", "reason_kind": "one"},
+                  {"item_id": "D0012", "reason": None, "reason_kind": None}]}, "ctx-1", "task-1")
+    claude = FakeClaude([block("tool_use", id="t1", name="ask_spike", input={"customer_words": "추천해 줘"})],
+                        [block("text", text="「A」와 가까운 제품이에요.")])
+    h = Helper(rec, engine.doses, FakeAgent(reply), client=claude)
+    p = Profile(taking=["D0008"], allergens=["fish"], health_consent=True)
+    out = h.chat(p, "추천해 줘")
+    first, second = out["items"]
+    assert first.reason == "드시는 「A」에 가까운 제품이에요" and out["reason_summary"] == "드시는 「A」 중심으로 골랐어요"
+    assert all(n.kind == "caution" for n in first.notes)
+    assert second.reason is None and second.notes == rec.item_notes("D0012", p)        # 사이트 문구 그대로
+    seen = json.loads(claude.requests[1]["messages"][-1]["content"][0]["content"])
+    assert seen["reason_summary"] == out["reason_summary"]
+    assert [i["reason"] for i in seen["items"]] == ["드시는 「A」에 가까운 제품이에요", None]
+    assert "이유에 없는 효능" in h.system
+
+
+def test_no_summary_without_spikes_cards():
+    claude = FakeClaude([block("tool_use", id="t1", name="product_info", input={"item_id": "D0004"})],
+                        [block("text", text="이 상품이에요.")])
+    out = Helper(rec, engine.doses, FakeAgent(), client=claude).chat(Profile(), "D0004 알려 줘")
+    assert out["reason_summary"] is None and out["items"][0].reason is None
 
 
 def test_helper_rebuilds_the_conversation_from_history():

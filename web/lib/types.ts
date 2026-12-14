@@ -19,7 +19,8 @@ export type Item = {
 
 export type Note = { kind: "reason" | "caution"; text: string; level: "good" | "warn" | "info" };
 
-export type Rec = { item: Item; score: number; notes: Note[] };
+/** reason: SPiKE 의 추천 이유 (도우미가 SPiKE 추천 에이전트에게 받은 상품만). 있으면 카드 첫 줄 */
+export type Rec = { item: Item; score: number; notes: Note[]; reason?: string | null };
 
 export type Pregnancy = "none" | "planning" | "pregnant" | "lactating";
 
@@ -69,6 +70,7 @@ export type ChatReply = {
   reply: string;
   goals: string[];
   items: Rec[];
+  reason_summary?: string | null;     // SPiKE 의 이유 요약 (카드 위 한 줄)
   table?: ChatTable | null;
   actions?: { target: "cabinet" | "cart" | "wishlist"; items: string[] }[];
 };

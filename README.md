@@ -165,6 +165,10 @@ supplement_submission_v1/.../raw/interactions.jsonl ──▶ api/data/amazon (�
 - 카드 문구: 이유(함께 먹으면 좋아요, 자주 사시는 브랜드, 목표)는 SPiKE 가 적용했다고 알려 준 규칙(`applied`)을 사이트의 말로
   바꾼 것이고, 주의(알레르기, 임신·수유, 이미 드시는 성분)는 사이트가 늘 직접 확인합니다 (`rules.reasons()`·`cautions()`).
 - SPiKE 에는 '상품 없이 성분만 입력한 영양제함'(`taking_ingredients`) 규칙이 없어, 받은 뒤 사이트가 그 주성분을 뺍니다.
+- 도우미의 추천 이유 (SPiKE 단계 B): A2A 답의 상품마다 `reason` 은 카드의 첫 줄(`Rec.reason`, 연한 초록 상자)로, 목록의
+  `reason_summary` 는 카드 위 한 줄로 코드가 그대로 붙입니다. 그 카드에는 사이트의 추천 문구를 빼고 주의 문구만 아래에 남깁니다
+  (이유가 없는 카드는 예전 문구 그대로). 홈 배너의 고른 상품도 같습니다. 사이트 Claude 는 답 글에서 한두 개의 이유만 그 안에서
+  말합니다. 추천 목록(MCP)에는 SPiKE 이유가 없습니다.
 - SPiKE 에 닿지 않거나 `SPIKE_KEY` 가 없으면 사이트의 인기 순 + 규칙으로 대신하고 `source: "fallback"`, 화면에
   '대체 목록이에요' 안내가 나옵니다.
 

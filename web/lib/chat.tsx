@@ -10,7 +10,7 @@ import type { ChatTable, ChatTurn, Rec } from "./types";
  * AI 도우미 대화. 화면을 옮겨도 이어지도록 앱 전체에 하나만 두고, 이 브라우저에 저장한다 (회원마다 따로).
  * 질문할 때 이전 대화(보여 준 상품 ID 포함)를 서버에 같이 보내서 "아까 첫 번째랑 두 번째 차이"를 알아듣게 한다.
  */
-export type ChatMsg = { from: "bot" | "me"; text: string; items?: Rec[]; goals?: string[]; viewing?: string; table?: ChatTable | null };
+export type ChatMsg = { from: "bot" | "me"; text: string; items?: Rec[]; goals?: string[]; viewing?: string; table?: ChatTable | null; summary?: string | null };
 
 const MAX = 40;
 const key = (who: string) => `supplement-web:chat:${who}`;
@@ -63,7 +63,7 @@ function useChatState() {
         // 최근 본 상품 (지금 보는 상품 빼고, 최신순): "방금 전 상품" 같은 말을 알아듣게
         const recent = getRecent(who).filter((x) => x !== viewing);
         const r = await api.chat(profile, m, viewing, history, recent);
-        setMsgs((x) => [...x, { from: "bot", text: r.reply, items: r.items.slice(0, 4), goals: r.goals, table: r.table ?? null }]);
+        setMsgs((x) => [...x, { from: "bot", text: r.reply, items: r.items.slice(0, 4), goals: r.goals, table: r.table ?? null, summary: r.reason_summary ?? null }]);
         if (r.actions?.length) await store.reload();     // 도우미가 영양제함·장바구니·관심에 넣었다
       } catch {
         setMsgs((x) => [...x, { from: "bot", text: "추천 서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요." }]);

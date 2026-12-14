@@ -4,6 +4,9 @@
   손님 → [AI 영양 도우미(이 파일, Claude)] ─ 사이트 도구 (상품 찾기·정보, 리뷰 요약, 하루 섭취량, 비교표, 담아 주기)
                                          └ ask_spike → A2A → [SPiKE 추천 에이전트]
 추천 목록은 사이트 Claude 가 만들지 않는다. ask_spike 로 받은 상품만 추천 카드로 보인다.
+추천 이유 (SPiKE 단계 B): ask_spike 로 받은 상품마다의 이유(reason)는 카드의 첫 줄(Rec.reason), 목록의 이유 요약
+(reason_summary)은 카드 위에 코드가 그대로 붙인다. 그 카드에는 사이트의 추천 문구(item_notes 의 reason)를 빼고 주의 문구
+(caution)만 남긴다. 사이트 Claude 는 답 글에서 한두 개의 이유만 그 안에서 말한다.
 
 ask_spike 는 손님의 말을 SPiKE 추천 에이전트에 보낸다. 참고 데이터: 데이터 속 회원은 user_id, 아니면 영양제함을
 user_items, 고른 건강 목표와 동의한 건강 정보는 inputs (service.Recommender.inputs, 추천 목록과 같은 규칙).
@@ -65,8 +68,10 @@ SYSTEM_RULES = """
 - 추천 목록은 직접 만들지 않는다. 추천은 ask_spike 로만 받는다. 상품 이름은 도구 결과에 있는 것만 쓴다.
 - ask_spike 의 결과에 question 이 있으면 그 질문을 손님에게 자연스럽게 전한다. 손님이 답하면 그 답을 다시 \
 ask_spike 의 customer_words 로 보낸다.
-- 추천받은 상품은 답 아래에 카드로 따로 보인다. 답에서는 한두 개만 「」로 들고 근거를 짧게 전한다. 목록을 모두 \
-늘어놓지 않는다.
+- 추천받은 상품은 답 아래에 카드로 따로 보인다. ask_spike 로 받은 카드에는 SPiKE 의 추천 이유(reason)가 첫 줄에, \
+카드 위에 이유 요약(reason_summary)이 그대로 붙는다. 답에서는 한두 개만 「」로 들고 받은 이유 안에서 근거를 짧게 \
+전한다. 이유를 옮길 때 「」로 감싸지 않는다 (「」는 상품 이름에만). 이유에 없는 효능, 성분의 작용, 건강 효과를 지어내지 \
+않고 이유 요약을 되풀이하지 않는다. 목록을 모두 늘어놓지 않는다.
 - 이전 답에 보인 상품은 대화의 [화면에 보인 상품] 에 번호와 id 가 있다. 손님이 '1번', '두 번째', '그거'라고 하면 \
 그 id 를 쓴다.
 - 상품 정보, 리뷰, 섭취량, 비교, 담기처럼 사이트가 아는 것은 사이트 도구로 답한다.
@@ -93,7 +98,8 @@ TOOLS = [
          "target": {"type": "string", "enum": ["cabinet", "cart", "wishlist"]}, "item_ids": ITEMS},
          "required": ["target", "item_ids"]}},
     {"name": "ask_spike", "description": "SPiKE 추천 에이전트에게 영양제 추천을 묻는다. 결과: 추천 에이전트의 답(text)과 "
-                                         "추천한 상품(items), 또는 손님에게 물을 질문(question).",
+                                         "추천한 상품(items, 상품마다 추천 이유 reason), 목록의 이유 요약"
+                                         "(reason_summary), 또는 손님에게 물을 질문(question).",
      "input_schema": {"type": "object", "properties": {
          "customer_words": {"type": "string", "description": "손님이 한 말 그대로"},
          "goal_ids": {**ITEMS, "description": "고민에 맞는 건강 목표 id (위 목록에서)"},
@@ -139,7 +145,7 @@ class Helper:
             with self.lock:     # 사이트의 새 대화 (도우미의 답이 아직 없음): 추천 에이전트와도 새 대화로 (interior 와 같게)
                 self.a2a.pop(user.id, None)
         st = {"profile": profile, "viewing": viewing, "user": user, "db": db, "items": [], "goals": [],
-              "table": None, "actions": []}
+              "table": None, "actions": [], "summary": None}
         turn = [{"role": "user", "content": f"<customer>\n{message}\n</customer>\n"
                                              f"<site_context>{self.site_context(profile, viewing, user, recent)}"
                                              "</site_context>"}]
@@ -166,7 +172,8 @@ class Helper:
             log.warning("Claude API 오류, 규칙 도우미로 답합니다: %s", type(e).__name__)
             return None
         text = "".join(b.text for b in turn[-1]["content"] if b.type == "text").strip() or "네."
-        out = {"reply": text, "goals": st["goals"], "items": st["items"]}
+        out = {"reply": text, "goals": st["goals"], "items": st["items"],
+               "reason_summary": st["summary"] if any(r.reason for r in st["items"]) else None}
         if st["table"]:
             out["table"] = st["table"]
         if st["actions"]:
@@ -212,8 +219,12 @@ class Helper:
         return msgs
 
     # ------------------------------------------------------------ 도구
-    def _card(self, iid: str, profile: Profile) -> Rec:
-        return Rec(item=self.rec.item_out(self.rec.b.by_id[iid]), score=0.0, notes=self.rec.item_notes(iid, profile))
+    def _card(self, iid: str, profile: Profile, reason: str | None = None) -> Rec:
+        """reason: SPiKE 의 추천 이유. 있으면 카드 첫 줄이 되고, 사이트의 추천 문구는 빼고 주의 문구만 남긴다"""
+        notes = self.rec.item_notes(iid, profile)
+        if reason:
+            notes = [n for n in notes if n.kind == "caution"]
+        return Rec(item=self.rec.item_out(self.rec.b.by_id[iid]), score=0.0, notes=notes, reason=reason)
 
     def _brief(self, iid: str) -> dict:
         o = self.rec.item_out(self.rec.b.by_id[iid])
@@ -322,10 +333,14 @@ class Helper:
         self._keep(key, conv)
         if r.state != "completed":
             return {"error": r.text or SPIKE_DOWN}
-        ids = [x["item_id"] for x in r.data.get("items", []) if self._known(x.get("item_id"))]
-        st["items"] = [self._card(i, profile) for i in ids]
+        got = [x for x in r.data.get("items", []) if self._known(x.get("item_id"))]
+        reasons = {x["item_id"]: x["reason"] for x in got if x.get("reason")}
+        st["items"] = [self._card(x["item_id"], profile, reasons.get(x["item_id"])) for x in got]
         st["goals"] = goals
-        return {"text": r.text, "items": [{"item_id": i, "name": rec.b.by_id[i].name} for i in ids]}
+        st["summary"] = r.data.get("reason_summary")
+        return {"text": r.text, "reason_summary": st["summary"],
+                "items": [{"item_id": x["item_id"], "name": rec.b.by_id[x["item_id"]].name,
+                           "reason": reasons.get(x["item_id"])} for x in got]}
 
     def _keep(self, key, conv):
         if key:

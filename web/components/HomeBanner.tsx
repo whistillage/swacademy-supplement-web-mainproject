@@ -116,7 +116,11 @@ function Picks({ msg, busy, compact }: { msg?: ChatMsg; busy: boolean; compact?:
               </span>
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span className="line-clamp-2 text-[13.5px] font-medium leading-snug text-ink-strong">{r.item.name}</span>
-                <span className="truncate text-[12px] text-brand-ink">{r.notes.find((x) => x.kind === "reason")?.text ?? r.item.main?.name}</span>
+                {r.reason ? (
+                  <span className="line-clamp-2 text-[12px] leading-snug text-brand-ink" title={r.reason}>{r.reason}</span>
+                ) : (
+                  <span className="truncate text-[12px] text-brand-ink">{r.notes.find((x) => x.kind === "reason")?.text ?? r.item.main?.name}</span>
+                )}
                 <span className="text-[13px] font-extrabold">{price(r.item)}</span>
               </span>
             </Link>
