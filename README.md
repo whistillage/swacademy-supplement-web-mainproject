@@ -83,8 +83,7 @@ oni/
 │     ├─ amazon/             아마존 리뷰 색인(reviews.sqlite)·이미지·가격·데이터셋 사용자 3명
 │     ├─ raw/                리뷰 본문 원본 (구글 드라이브에서 받음, git 제외)
 │     └─ demo_bundle/        테스트용 작은 번들
-├─ web/                      Next.js 웹앱 (app/ 화면, components/, lib/ API·상태)
-└─ docs/DB.md                회원 DB·리뷰 DB 설계와 데이터 출처
+└─ web/                      Next.js 웹앱 (app/ 화면, components/, lib/ API·상태)
 ```
 
 ## Docker 없이 실행 (개발 모드, Mac)
@@ -115,7 +114,6 @@ npm run dev
 http://localhost:3000 을 엽니다. 테스트는 `cd api && pytest`.
 
 **회원 DB**: 서버를 켜면 `api/data/service.db`(SQLite)가 생기고, 마이그레이션으로 최신 구조까지 자동으로 올라갑니다.
-설계와 PostgreSQL 로 옮기는 법은 [docs/DB.md](docs/DB.md).
 
 ## 데이터 연결 (KG → 모델 → 후처리 → 서버 → 웹)
 
@@ -216,7 +214,7 @@ SPiKE 쪽(하네스와 supplement 명세 v2)을 고쳐 사이트 규칙을 그�
 `reviews.sqlite`(번들 상품의 아마존 리뷰 전부의 색인과 상품별 리뷰 수·평점, 100MB 안팎. 본문은 원본 파일에서 읽으므로
 원본을 지우지 마세요)와 `demo_users.json`(학습 데이터 사용자 중
 무작위 3명)이 생기고, 그 3명이 회원으로 만들어집니다. 무엇이 들어 있는지는 http://localhost:8201/admin/data (로컬: 3000)
-(개발용, [docs/DB.md](docs/DB.md)).
+(개발용).
 
 | 화면 | 데이터셋에서 |
 |---|---|

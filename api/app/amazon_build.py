@@ -7,7 +7,7 @@ AMAZON_RAW 로 다시 만든다. 직접 만들려면: python tools/build_amazon_
 DB 에는 상품·사용자·별점·시각과 **원본 파일 속 위치(바이트)** 만 두고, 목록을 보여 줄 때 그 줄만 원본에서 읽는다
 (app/reviews.py). 그래서 원본 파일을 옮기거나 지우면 본문이 안 보이고, 서버가 다음에 켜질 때 새 위치로 다시 만든다.
 
-interactions.jsonl 한 줄 = {"user_id", "item_id", "review", "timestamp"(초), "rating"} (데이터 명세서 2.5).
+interactions.jsonl 한 줄 = {"user_id", "item_id", "review", "timestamp"(초), "rating"}.
 원본에 '구매 인증'·'도움이 됨' 값은 없다.
 
 reviews.sqlite (실제 데이터 약 360만 행 → 100MB 안팎)

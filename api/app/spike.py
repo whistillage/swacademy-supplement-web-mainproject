@@ -1,4 +1,4 @@
-"""SPiKE 추천 서버 부르기 (표준 라이브러리만 사용, 「SPiKE 사이트 호출 안내서」)
+"""SPiKE 추천 서버 부르기 (표준 라이브러리만 사용)
 
   McpClient    SPiKE MCP 서버 (Streamable HTTP)의 도구. 추천 목록은 recommend 로 받는다 (service.py)
   AgentClient  SPiKE 추천 에이전트 (A2A 1.0, JSON-RPC SendMessage). AI 영양 도우미의 ask_spike (chat_claude.py)
