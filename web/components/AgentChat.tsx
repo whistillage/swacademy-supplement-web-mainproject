@@ -25,8 +25,8 @@ export default function AgentChat({
   onPendingDone?: () => void;
   /** 떠 있는 대화창: 윗부분을 잡고 끌어 옮기기 (AgentDock) */
   dragHandle?: { onPointerDown: (e: React.PointerEvent) => void; onDoubleClick: () => void };
-  /** 떠 있는 대화창: 대화 칸 높이 (끌어서 늘린 값). 없으면 기본 크기 */
-  bodyHeight?: number;
+  /** 떠 있는 대화창: 대화 칸 높이 (CSS 값, AgentDock 이 정한다) */
+  bodyHeight?: string;
   /** 떠 있는 대화창: 위·왼쪽 가장자리를 잡고 늘리기 */
   onResizeStart?: (e: React.PointerEvent, edge: "top" | "left" | "corner") => void;
 }) {
@@ -118,7 +118,7 @@ export default function AgentChat({
         )}
       </div>
       <div
-        className={`flex flex-col gap-3 overflow-y-auto p-4 text-sm leading-relaxed ${variant === "card" ? (bodyHeight ? "" : "max-h-[360px]") : "max-h-[520px]"}`}
+        className={`flex flex-col gap-3 overflow-y-auto p-4 leading-relaxed ${variant === "card" ? "text-[15.5px]" : "max-h-[520px] text-sm"}`}
         style={bodyHeight ? { height: bodyHeight } : undefined}
       >
         {msgs.map((m, i) =>
@@ -163,17 +163,17 @@ export default function AgentChat({
                   className={`flex gap-2 rounded-xl border border-line px-2.5 py-2 hover:border-[#b9d9cb] ${r.reason ? "items-start" : "items-center"}`}
                 >
                   <span className="relative flex-none">
-                    <Thumb size={44} src={r.item.image} />
+                    <Thumb size={variant === "card" ? 60 : 44} src={r.item.image} />
                     <span className="absolute -left-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-brand px-1 text-[11px] font-bold text-white">
                       {n + 1}
                     </span>
                   </span>
                   <span className="flex min-w-0 flex-col">
-                    <span className="truncate text-[13px] font-medium">{r.item.name}</span>
+                    <span className={`font-medium ${variant === "card" ? "line-clamp-2 text-[14.5px] leading-snug" : "truncate text-[13px]"}`}>{r.item.name}</span>
                     {r.reason ? (
                       <>
                         {/* SPiKE 의 추천 이유가 첫 줄 (받은 그대로), 사이트의 주의 문구는 그 아래 */}
-                        <span className="mt-0.5 rounded-md bg-mint-2 px-1.5 py-1 text-xs leading-snug text-brand-ink">{r.reason}</span>
+                        <span className={`mt-1 rounded-md bg-mint-2 leading-snug text-brand-ink ${variant === "card" ? "px-2 py-1.5 text-[13.5px]" : "px-1.5 py-1 text-xs"}`}>{r.reason}</span>
                         {r.notes.filter((x) => x.kind === "caution").map((x) => (
                           <span key={x.text} className="mt-0.5 text-[11px] leading-snug text-warn">⚠ {x.text}</span>
                         ))}

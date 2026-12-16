@@ -8,8 +8,11 @@ import { ChatIcon } from "./Icons";
 const EVENT = "agent:ask";
 const POS_KEY = "supplement-web:agent-dock";   // 끌어다 놓은 위치 (화면 오른쪽·아래에서 떨어진 거리, px)
 const MARGIN = 8;
-const SIZE_KEY = "supplement-web:agent-size";  // 늘린 대화창 크기
-const BASE = { w: 360, h: 360 };                // 기본(최소) 크기: 너비, 대화 칸 높이
+const SIZE_KEY = "supplement-web:agent-size-2"; // 끌어서 바꾼 대화창 크기 (기본 크기를 키우면서 새 이름으로)
+const BASE = { w: 480, h: 660 };                // 기본 크기: 너비, 대화 칸 높이
+const MIN = { w: 360, h: 320 };                 // 끌어서 줄일 수 있는 가장 작은 크기
+const ROOM = 190;                               // 낮은 화면에서 대화 칸 말고 남겨 둘 높이 (머리·입력칸·화면 여백)
+const ROOM_PHONE = 240;                         // 휴대폰: 아래 탭 줄만큼 더 (아래 md: 와 같은 768px 기준)
 
 type Size = { w: number; h: number };
 function loadSize(): Size | null {
@@ -79,7 +82,7 @@ export default function AgentDock() {
     setSize(loadSize());
   }, []);
 
-  /** 위·왼쪽 가장자리를 끌어 늘리기. 오른쪽·아래는 화면에 붙어 있어 위·왼쪽으로 커진다. 기본 크기보다 작아지지는 않는다. */
+  /** 위·왼쪽 가장자리를 끌어 늘리기. 오른쪽·아래는 화면에 붙어 있어 위·왼쪽으로 커진다. MIN 보다 작아지지는 않는다. */
   const startResize = (e: React.PointerEvent, edge: "top" | "left" | "corner") => {
     if (e.button !== 0) return;
     e.preventDefault();
@@ -87,22 +90,23 @@ export default function AgentDock() {
     const el = box.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    const cur = size ?? BASE;
+    const want = size ?? BASE;
+    const cur = { w: Math.min(want.w, window.innerWidth - 32), h: Math.min(want.h, window.innerHeight - (window.innerWidth < 768 ? ROOM_PHONE : ROOM)) };   // 지금 보이는 크기
     const start = { x: e.clientX, y: e.clientY, w: cur.w, h: cur.h };
     const chrome = rect.height - cur.h;              // 머리·입력칸 높이
-    const maxH = Math.max(BASE.h, rect.bottom - MARGIN - chrome);
-    const maxW = Math.max(BASE.w, Math.min(760, rect.right - MARGIN));
+    const maxH = Math.max(MIN.h, rect.bottom - MARGIN - chrome);
+    const maxW = Math.max(MIN.w, Math.min(860, rect.right - MARGIN));
     let last = cur;
     const move = (ev: PointerEvent) => {
-      const w = edge === "top" ? start.w : Math.min(maxW, Math.max(BASE.w, start.w + (start.x - ev.clientX)));
-      const h = edge === "left" ? start.h : Math.min(maxH, Math.max(BASE.h, start.h + (start.y - ev.clientY)));
+      const w = edge === "top" ? start.w : Math.min(maxW, Math.max(MIN.w, start.w + (start.x - ev.clientX)));
+      const h = edge === "left" ? start.h : Math.min(maxH, Math.max(MIN.h, start.h + (start.y - ev.clientY)));
       last = { w, h };
       setSize(last);
     };
     const up = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
-      saveSize(last.w === BASE.w && last.h === BASE.h ? null : last);
+      if (last !== cur) saveSize(last);
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
@@ -182,9 +186,9 @@ export default function AgentDock() {
       style={pos ? { right: pos.r, bottom: pos.b } : undefined}
     >
       {open ? (
-        <div style={{ width: `min(${size?.w ?? BASE.w}px, calc(100vw - 32px))` }}>
+        <div className="[--room:240px] md:[--room:190px]" style={{ width: `min(${(size ?? BASE).w}px, calc(100vw - 32px))` }}>
           <AgentChat
-            bodyHeight={size && size.h > BASE.h ? size.h : undefined}
+            bodyHeight={`min(${(size ?? BASE).h}px, calc(100dvh - var(--room)))`}
             onResizeStart={startResize}
             variant="card"
             onCollapse={() => setOpen(false)}

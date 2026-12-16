@@ -72,15 +72,15 @@ function Thread({ msgs, busy, onExpand }: { msgs: ChatMsg[]; busy: boolean; onEx
     end.current?.scrollIntoView({ block: "nearest" });
   }, [msgs.length, busy]);
   return (
-    <div className="flex max-h-[236px] flex-col gap-2.5 overflow-y-auto rounded-2xl bg-white/85 p-4 text-[14.5px] leading-relaxed" aria-live="polite">
+    <div className="flex h-[360px] flex-col gap-3 overflow-y-auto rounded-2xl bg-white/90 p-5 text-[15.5px] leading-relaxed" aria-live="polite">
       {msgs.slice(-6).map((m, k) =>
         m.from === "me" ? (
-          <p key={k} className="max-w-[85%] self-end rounded-[14px_14px_4px_14px] bg-slate px-3 py-2 text-white">
+          <p key={k} className="max-w-[85%] self-end rounded-[16px_16px_4px_16px] bg-slate px-4 py-2.5 text-white">
             {m.text}
           </p>
         ) : (
           <div key={k} className="flex max-w-[95%] flex-col items-start gap-1.5 self-start">
-            <p className="rounded-[14px_14px_14px_4px] bg-mint px-3 py-2 text-ink">{m.text}</p>
+            <p className="rounded-[16px_16px_16px_4px] bg-mint px-4 py-2.5 text-ink">{m.text}</p>
             {m.table && m.table.rows.length > 0 && (
               <button type="button" onClick={onExpand} className="text-[13px] font-bold text-brand-ink">
                 비교표 크게 보기 ›
@@ -89,7 +89,7 @@ function Thread({ msgs, busy, onExpand }: { msgs: ChatMsg[]; busy: boolean; onEx
           </div>
         ),
       )}
-      {busy && <p className="self-start rounded-[14px] bg-mint px-3 py-2 text-muted">찾는 중…</p>}
+      {busy && <p className="self-start rounded-[16px] bg-mint px-4 py-2.5 text-muted">찾는 중…</p>}
       <div ref={end} />
     </div>
   );
@@ -100,7 +100,7 @@ function Picks({ msg, busy, compact }: { msg?: ChatMsg; busy: boolean; compact?:
   const items = msg?.items ?? [];
   if (!busy && !items.length) return null;
   return (
-    <div className={compact ? "flex flex-col gap-2 xl:hidden" : "absolute inset-y-0 right-[52px] z-10 hidden w-[300px] flex-col justify-center gap-3 xl:flex"}>
+    <div className={compact ? "flex flex-col gap-2 xl:hidden" : "absolute inset-y-0 right-[60px] z-10 hidden w-[292px] flex-col justify-center gap-3 xl:flex"}>
       {!compact && <b className="text-[14px] text-ink-strong">{busy ? "맞는 상품을 찾고 있어요" : "이 상품들을 골랐어요"}</b>}
       {busy && !items.length
         ? Array.from({ length: compact ? 2 : 3 }, (_, k) => <span key={k} className="h-[84px] animate-pulse rounded-2xl bg-white/70" />)
@@ -188,19 +188,38 @@ export default function HomeBanner({ picks }: { picks: Item[] }) {
 
         {s.key === "brand" && (
           <div key="brand" className="motion-safe-anim animate-[oni-fade_.55s_ease-out]">
-            <div className={`relative z-10 flex max-w-[460px] flex-col gap-[18px] px-7 pb-20 md:pl-[72px] ${talking ? "pt-10 md:pt-12" : "pt-14 md:pt-[72px]"}`}>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={ai}
-                onClick={() => setAi((v) => !v)}
-                className="flex items-center gap-2 self-start rounded-full border border-brand/40 bg-white py-1.5 pl-2.5 pr-3.5 text-[13.5px] font-bold text-brand-ink"
-              >
-                <span className={`relative h-[14px] w-[26px] rounded-full transition-colors ${ai ? "bg-brand" : "bg-[#c9d2cd]"}`}>
-                  <span className={`absolute top-[2px] h-[10px] w-[10px] rounded-full bg-white transition-all ${ai ? "left-[14px]" : "left-[2px]"}`} />
-                </span>
-                {ai ? "AI에게 물어보기" : "상품 검색"}
-              </button>
+            <div className={`relative z-10 flex flex-col px-7 ${talking ? `gap-4 pb-16 pt-9 md:pl-[72px] md:pr-[64px] ${chat.busy || lastBot?.items?.length ? "xl:pr-[376px]" : ""}` : "max-w-[488px] gap-[18px] pb-20 pt-14 md:pl-[72px] md:pt-[64px]"}`}>
+              <div className="flex flex-wrap items-center gap-1">
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={ai}
+                  onClick={() => setAi((v) => !v)}
+                  className="flex items-center gap-2 self-start rounded-full border border-brand/40 bg-white py-1.5 pl-2.5 pr-3.5 text-[13.5px] font-bold text-brand-ink"
+                >
+                  <span className={`relative h-[14px] w-[26px] rounded-full transition-colors ${ai ? "bg-brand" : "bg-[#c9d2cd]"}`}>
+                    <span className={`absolute top-[2px] h-[10px] w-[10px] rounded-full bg-white transition-all ${ai ? "left-[14px]" : "left-[2px]"}`} />
+                  </span>
+                  {ai ? "AI에게 물어보기" : "상품 검색"}
+                </button>
+                {talking && (
+                  <span className="ml-auto flex items-center">
+                    <button type="button" onClick={openAgent} className="rounded-full px-2 py-1.5 text-[13.5px] font-bold text-brand-ink">
+                      창으로 보기
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBase(null);
+                        setPaused(false);
+                      }}
+                      className="rounded-full px-2 py-1.5 text-[13.5px] text-muted underline-offset-2 hover:underline"
+                    >
+                      처음으로
+                    </button>
+                  </span>
+                )}
+              </div>
               {talking ? (
                 <>
                   <Thread msgs={thread} busy={chat.busy} onExpand={openAgent} />
@@ -208,7 +227,7 @@ export default function HomeBanner({ picks }: { picks: Item[] }) {
                 </>
               ) : (
               <>
-              <h1 className="text-[34px] font-extrabold leading-[1.2] tracking-[-0.045em] text-ink-strong md:text-[46px]">
+              <h1 className="text-[34px] font-extrabold leading-[1.2] tracking-[-0.045em] text-ink-strong md:text-[50px]">
                 근거 있는{" "}
                 <span className="text-accent">영양제</span>,
                 <br />
@@ -230,35 +249,18 @@ export default function HomeBanner({ picks }: { picks: Item[] }) {
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
                   placeholder={ai ? (talking ? "이어서 물어보세요" : "예) 요즘 눈이 건조해. 영양제 추천해줘") : "상품명, 브랜드, 성분"}
-                  className="h-11 min-w-0 flex-1 bg-transparent text-[15.5px] outline-none placeholder:text-muted"
+                  className="h-[52px] min-w-0 flex-1 bg-transparent text-[16.5px] outline-none placeholder:text-muted"
                 />
-                <button type="submit" className="h-11 rounded-xl bg-slate px-5 text-[15px] font-bold text-white hover:bg-slate-2">
+                <button type="submit" className="h-[52px] rounded-xl bg-slate px-6 text-[16px] font-bold text-white hover:bg-slate-2">
                   찾기
                 </button>
               </form>
               <div className="flex flex-wrap gap-1.5">
                 {(talking ? follow : QUICK).map((t) => (
-                  <button key={t} type="button" disabled={chat.busy} onClick={() => ask(t)} className="rounded-full bg-white/75 px-3 py-1.5 text-[13px] text-ink-2 hover:bg-white">
+                  <button key={t} type="button" disabled={chat.busy} onClick={() => ask(t)} className="rounded-full bg-white/80 px-3.5 py-2 text-[14px] text-ink-2 hover:bg-white">
                     {t}
                   </button>
                 ))}
-                {talking && (
-                  <>
-                    <button type="button" onClick={openAgent} className="rounded-full px-2 py-1.5 text-[13px] font-bold text-brand-ink">
-                      AI 도우미에서 크게 보기
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setBase(null);
-                        setPaused(false);
-                      }}
-                      className="rounded-full px-2 py-1.5 text-[13px] text-muted underline-offset-2 hover:underline"
-                    >
-                      처음으로
-                    </button>
-                  </>
-                )}
               </div>
             </div>
             {talking ? <Picks msg={lastBot} busy={chat.busy} /> : <Tiles items={tiles} />}
